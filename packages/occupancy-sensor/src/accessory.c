@@ -31,7 +31,7 @@ homekit_characteristic_t occupancyState = HOMEKIT_CHARACTERISTIC_(OCCUPANCY_DETE
 // format: bool; HAP section 9.96; true or false
 homekit_characteristic_t activeState = HOMEKIT_CHARACTERISTIC_(STATUS_ACTIVE, false);
 // format: string; HAP section 9.62; maximum length 64
-homekit_characteristic_t nameState = HOMEKIT_CHARACTERISTIC_(NAME, "Occupancy");
+homekit_characteristic_t nameState = HOMEKIT_CHARACTERISTIC_(NAME, "Occupancy Sensor");
 
 homekit_service_t stateService = HOMEKIT_SERVICE_(OCCUPANCY_SENSOR,
   .primary = true,
