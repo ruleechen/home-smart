@@ -1,6 +1,7 @@
 #ifndef AppMain_h
 #define AppMain_h
 
+#include <functional>
 #include <Timer/IntervalOverAuto.h>
 
 #if VICTOR_FEATURES_WEB

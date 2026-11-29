@@ -3,6 +3,8 @@
 #include <arduino_homekit_server.h>
 
 #include <AppMain/AppMain.h>
+#include <BuiltinLed/BuiltinLed.h>
+#include <WiFi/VictorWiFi.h>
 
 #include "DoorStorage.h"
 #include "DoorSensor.h"
