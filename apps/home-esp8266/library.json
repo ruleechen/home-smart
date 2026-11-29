@@ -1,6 +1,6 @@
 {
   "name": "home-esp8266",
-  "version": "0.9.21",
+  "version": "1.0.0",
   "description": "ESP8266 foundation on Arduino",
   "keywords": [
     "esp8266",
@@ -8,7 +8,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/ruleechen/home-esp8266.git"
+    "url": "https://github.com/ruleechen/home-smart/tree/main/apps/home-esp8266"
   },
   "authors": [
     {
@@ -20,7 +20,7 @@
   ],
   "dependencies": {
     "bblanchon/ArduinoJson": "6.18.5",
-    "apps/home-victor": "*"
+    "ruleechen/home-victor": "^1.0.0"
   },
   "license": "MIT",
   "frameworks": "arduino",
