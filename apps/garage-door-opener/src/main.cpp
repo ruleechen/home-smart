@@ -2,12 +2,12 @@
 #include <RCSwitch.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <BuiltinLed/BuiltinLed.h>
-#include <WiFi/VictorWiFi.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
 
-#include "DoorStorage.h"
-#include "DoorSensor.h"
+#include "./DoorStorage/DoorStorage.h"
+#include "./DoorSensor/DoorSensor.h"
 
 using namespace Victor;
 using namespace Victor::Components;

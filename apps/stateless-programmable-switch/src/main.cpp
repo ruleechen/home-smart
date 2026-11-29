@@ -1,11 +1,13 @@
 #include <Arduino.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <VictorHelpers.h>
-#include <Timer/TimesCounter.h>
-#include <Button/ActionButtonInterrupt.h>
-#include <Storage/PinStorage/PinStorage.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/VictorHelpers.h>
+#include <Victor/Timer/TimesCounter.h>
+#include <Victor/Button/ActionButtonInterrupt.h>
+#include <Victor/Storage/PinStorage/PinStorage.h>
 
 using namespace Victor;
 using namespace Victor::Components;
