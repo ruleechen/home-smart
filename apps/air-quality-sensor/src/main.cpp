@@ -2,15 +2,18 @@
 #include <Wire.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <VictorHelpers.h>
-#include <Storage/PinStorage/PinStorage.h>
-#include <Storage/I2cStorage/I2cStorage.h>
-#include <Button/ActionButtonInterrupt.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include <Victor/VictorHelpers.h>
+#include <Victor/Pin/DigitalOutput.h>
+#include <Victor/Storage/PinStorage/PinStorage.h>
+#include <Victor/Storage/I2cStorage/I2cStorage.h>
+#include <Victor/Button/ActionButtonInterrupt.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
 
-#include "ClimateStorage.h"
-#include "HTSensor.h"
-#include "AQSensor.h"
+#include "./ClimateStorage/ClimateStorage.h"
+#include "./HTSensor/HTSensor.h"
+#include "./AQSensor/AQSensor.h"
 
 using namespace Victor;
 using namespace Victor::Components;

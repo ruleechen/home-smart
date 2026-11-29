@@ -2,14 +2,14 @@
 #include <LittleFS.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <Console/Console.h>
-#include <BuiltinLed/BuiltinLed.h>
-#include <VictorHelpers.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/Console/Console.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/VictorHelpers.h>
 
-#include "OppleFE6300.h"
-#include "OppleFE6300State.h"
-#include "OppleHelper.h"
+#include "./OppleFE6300/OppleFE6300.h"
+#include "./OppleFE6300/OppleFE6300State.h"
+#include "./OppleHelper/OppleHelper.h"
 
 using namespace Victor;
 using namespace Victor::Components;
