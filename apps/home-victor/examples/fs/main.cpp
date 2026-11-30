@@ -1,9 +1,8 @@
 #include <Arduino.h>
-
 #include <LittleFS.h>
 
-#include <Console/Console.h>
-#include <FS/VictorFS.h>
+#include <Victor/Console/Console.h>
+#include <Victor/FS/VictorFS.h>
 
 using namespace Victor;
 
@@ -25,7 +24,7 @@ void setup(void) {
 
   // write file
   {
-    FileStream file = victorFS.open(testPath, "w");
+    VictorFile file = victorFS.open(testPath, "w");
     if (file) {
       file.println(F("Hello, home-victor!"));
       file.println(F("FileSystem works on Arduino framework."));
@@ -49,7 +48,7 @@ void setup(void) {
 
   // read file
   {
-    FileStream file = victorFS.open(testPath, "r");
+    VictorFile file = victorFS.open(testPath, "r");
     if (file) {
       console.log()
         .bracket(F("fs"))

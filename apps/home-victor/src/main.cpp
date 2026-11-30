@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include <LittleFS.h>
-#include <FS/VictorFS.h>
-#include <Console/Console.h>
+#include <Victor/FS/VictorFS.h>
+#include <Victor/Console/Console.h>
 
 using namespace Victor;
 

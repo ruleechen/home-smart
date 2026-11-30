@@ -1,11 +1,11 @@
 #include <Arduino.h>
 
-#include <Console/Console.h>
-#include <BuiltinLed/BuiltinLed.h>
+#include <Victor/Console/Console.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
 
-#include "OTA/VictorOTA.h"
-#include "WiFi/VictorWiFi.h"
-#include "WebPortal.h"
+#include <Victor/OTA/VictorOTA.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include "./WebPortal.h"
 
 using namespace Victor;
 using namespace Victor::Components;

@@ -1,12 +1,14 @@
 #include <Arduino.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <VictorHelpers.h>
-#include <Timer/TimesCounter.h>
-#include <BinaryIO/BinaryIO.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/VictorHelpers.h>
+#include <Victor/Timer/TimesCounter.h>
+#include <Victor/BinaryIO/BinaryIO.h>
 # if VICTOR_FEATURES_OCCUPANCY
-  #include <Sensor/DigitalSensor.h>
+  #include <Victor/Sensor/DigitalSensor.h>
 # endif
 
 using namespace Victor;

@@ -1,12 +1,12 @@
 #include <Arduino.h>
 
-#include <Console/Console.h>
-#include <BuiltinLed/BuiltinLed.h>
-#include <Button/ActionButtonInterrupt.h>
-#include <Timer/IntervalOverAuto.h>
+#include <Victor/Console/Console.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/Button/ActionButtonInterrupt.h>
+#include <Victor/Timer/IntervalOverAuto.h>
 
-#include "AppMain/AppMain.h"
-#include "WiFi/VictorWiFi.h"
+#include "./Victor/AppMain/AppMain.h"
+#include "./Victor/WiFi/VictorWiFi.h"
 
 using namespace Victor;
 using namespace Victor::Components;

@@ -1,9 +1,11 @@
 #include <Arduino.h>
 #include <arduino_homekit_server.h>
 
-#include <AppMain/AppMain.h>
-#include <VictorHelpers.h>
-#include <Sensor/DigitalSensor.h>
+#include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/VictorHelpers.h>
+#include <Victor/Sensor/DigitalSensor.h>
 
 using namespace Victor;
 using namespace Victor::Components;
