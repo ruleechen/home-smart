@@ -91,6 +91,7 @@ homekit_service_t airQualityService = HOMEKIT_SERVICE_(AIR_QUALITY_SENSOR,
 homekit_accessory_t* accessories[] = {
   HOMEKIT_ACCESSORY(
     .id = 1,
+    .config_number = 1, // 1 ~ 65535
     .category = homekit_accessory_category_sensor,
     .services = (homekit_service_t*[]) {
       &informationService,

@@ -56,6 +56,7 @@ homekit_service_t stateService = HOMEKIT_SERVICE_(VALVE,
 homekit_accessory_t* accessories[] = {
   HOMEKIT_ACCESSORY(
     .id = 1,
+    .config_number = 1, // 1 ~ 65535
     .category = homekit_accessory_category_faucet,
     .services = (homekit_service_t*[]) {
       &informationService,
