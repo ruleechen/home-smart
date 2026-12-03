@@ -33,17 +33,142 @@ homekit_service_t informationService = HOMEKIT_SERVICE_(ACCESSORY_INFORMATION,
   },
 );
 
-// The heater keeps its own state on the wire; this firmware infers it from key
-// presses. The accessory exposes current/target so HomeKit can drive and read
-// the same inferred state the web UI uses.
-homekit_characteristic_t currentHeaterState = HOMEKIT_CHARACTERISTIC_(CURRENT_HEATER_COOLER_STATE, 0);
-homekit_characteristic_t targetHeaterState = HOMEKIT_CHARACTERISTIC_(TARGET_HEATER_COOLER_STATE, 0);
+// The heater reports one switch per function: the light on its own, and the
+// modes heat, blow, dry, ventilate and bath, of which at most one runs at a
+// time. Every switch carries the state of its function, so Home reads the
+// state back; the firmware writes it after every change.
+//
+// The power switch is the one of the remote that turns every mode off and
+// leaves the light alone. It is not a function of its own: its state says
+// whether a mode runs.
+//
+// Every service has two names: Name (HAP section 9.62) and Configured Name
+// (HAP section 9.10). Home.app names the services of an accessory after
+// Configured Name; without it, switches of one accessory show up as "Switch",
+// "Switch 2", ... Name stays for controllers that use it.
+//
+// Home.app orders the controls of an accessory by the bytes of that name, with
+// the primary service first: the array order of the services does not matter.
+// The names carry a number in front, so the order is the number and stays that
+// way when a name changes: the digits are ASCII and sort before every Chinese
+// name, and the primary service has to be the first one. The services below
+// follow that order as well.
 
-homekit_service_t heaterService = HOMEKIT_SERVICE_(HEATER_COOLER,
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t powerOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t powerNameState = HOMEKIT_CHARACTERISTIC_(NAME, "1 电源");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t powerConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "1 电源");
+
+homekit_service_t powerService = HOMEKIT_SERVICE_(SWITCH,
   .primary = true,
   .characteristics = (homekit_characteristic_t*[]) {
-    &currentHeaterState,
-    &targetHeaterState,
+    &powerNameState,
+    &powerConfiguredName,
+    &powerOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t lightOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t lightNameState = HOMEKIT_CHARACTERISTIC_(NAME, "2 照明");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t lightConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "2 照明");
+
+homekit_service_t lightService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &lightNameState,
+    &lightConfiguredName,
+    &lightOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t ventilateOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t ventilateNameState = HOMEKIT_CHARACTERISTIC_(NAME, "3 换气");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t ventilateConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "3 换气");
+
+homekit_service_t ventilateService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &ventilateNameState,
+    &ventilateConfiguredName,
+    &ventilateOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t blowOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t blowNameState = HOMEKIT_CHARACTERISTIC_(NAME, "4 吹风");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t blowConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "4 吹风");
+
+homekit_service_t blowService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &blowNameState,
+    &blowConfiguredName,
+    &blowOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t dryOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t dryNameState = HOMEKIT_CHARACTERISTIC_(NAME, "5 干燥");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t dryConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "5 干燥");
+
+homekit_service_t dryService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &dryNameState,
+    &dryConfiguredName,
+    &dryOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t bathOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t bathNameState = HOMEKIT_CHARACTERISTIC_(NAME, "6 沐浴");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t bathConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "6 沐浴");
+
+homekit_service_t bathService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &bathNameState,
+    &bathConfiguredName,
+    &bathOnState,
+    NULL,
+  },
+);
+
+// format: bool; HAP section 9.70; true = On, false = Off
+homekit_characteristic_t heatOnState = HOMEKIT_CHARACTERISTIC_(ON, false);
+// format: string; HAP section 9.62; maximum length 64
+homekit_characteristic_t heatNameState = HOMEKIT_CHARACTERISTIC_(NAME, "7 取暖");
+// format: string; HAP section 9.10; maximum length 64
+homekit_characteristic_t heatConfiguredName = HOMEKIT_CHARACTERISTIC_(CONFIGURED_NAME, "7 取暖");
+
+homekit_service_t heatService = HOMEKIT_SERVICE_(SWITCH,
+  .primary = false,
+  .characteristics = (homekit_characteristic_t*[]) {
+    &heatNameState,
+    &heatConfiguredName,
+    &heatOnState,
     NULL,
   },
 );
@@ -51,10 +176,18 @@ homekit_service_t heaterService = HOMEKIT_SERVICE_(HEATER_COOLER,
 homekit_accessory_t* accessories[] = {
   HOMEKIT_ACCESSORY(
     .id = 1,
-    .category = homekit_accessory_category_heater,
+    // The accessory changed: the Heater Cooler service became switches.
+    .config_number = 9,
+    .category = homekit_accessory_category_switch,
     .services = (homekit_service_t*[]) {
       &informationService,
-      &heaterService,
+      &powerService,
+      &lightService,
+      &ventilateService,
+      &blowService,
+      &dryService,
+      &bathService,
+      &heatService,
       NULL,
     },
   ),
