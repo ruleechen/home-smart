@@ -177,7 +177,7 @@ homekit_accessory_t* accessories[] = {
   HOMEKIT_ACCESSORY(
     .id = 1,
     // The accessory changed: the Heater Cooler service became switches.
-    .config_number = 9,
+    .config_number = 11, // 1 ~ 65535
     .category = homekit_accessory_category_switch,
     .services = (homekit_service_t*[]) {
       &informationService,
