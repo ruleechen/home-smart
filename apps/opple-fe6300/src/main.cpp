@@ -19,8 +19,13 @@ using OppleHelper::hex32;
 
 AppMain* appMain = nullptr;
 
-extern "C" homekit_characteristic_t currentHeaterState;
-extern "C" homekit_characteristic_t targetHeaterState;
+extern "C" homekit_characteristic_t powerOnState;
+extern "C" homekit_characteristic_t lightOnState;
+extern "C" homekit_characteristic_t ventilateOnState;
+extern "C" homekit_characteristic_t blowOnState;
+extern "C" homekit_characteristic_t dryOnState;
+extern "C" homekit_characteristic_t bathOnState;
+extern "C" homekit_characteristic_t heatOnState;
 extern "C" homekit_characteristic_t accessoryManufacturer;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_characteristic_t accessoryModel;
@@ -56,23 +61,114 @@ namespace {
   // heaters (A3BF5701 belongs to the second bathroom heater).
   OppleFE6300State heater;
 
+  // One HomeKit switch per function. The command is the name of the key in
+  // opple-fe6300.json; the switch carries the state of that function.
+  struct SwitchBinding {
+    const char* command;
+    homekit_characteristic_t* on;
+    bool mode;  // The modes are exclusive; the light runs on its own.
+  };
+
+  // The order follows the numbers of the switch names in accessory.c: power
+  // (handled apart), light, ventilate, blow, dry, bath, heat.
+  SwitchBinding switchBindings[] = {
+    { "light", &lightOnState, false },
+    { "ventilate", &ventilateOnState, true },
+    { "blow", &blowOnState, true },
+    { "dry", &dryOnState, true },
+    { "bath", &bathOnState, true },
+    { "heat", &heatOnState, true },
+  };
+
+  // A mode is running, so the heater is not off.
+  bool anyModeOn() {
+    for (auto& binding : switchBindings) {
+      if (binding.mode && heater.isOn(binding.command)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Home reads the state of a switch; only a changed one is notified.
+  void setSwitchState(homekit_characteristic_t* on, const bool state) {
+    if (on->value.bool_value == state) {
+      return;
+    }
+    on->value.bool_value = state;
+    homekit_characteristic_notify(on, on->value);
+  }
+
+  // Pushes the inferred state to Home.
+  void syncHomeKit() {
+    setSwitchState(&powerOnState, anyModeOn());
+    for (auto& binding : switchBindings) {
+      setSwitchState(binding.on, heater.isOn(binding.command));
+    }
+  }
+
+  // The command of the switch Home wrote to.
+  const char* commandOf(homekit_characteristic_t* on) {
+    for (auto& binding : switchBindings) {
+      if (binding.on == on) {
+        return binding.command;
+      }
+    }
+    return nullptr;
+  }
+
+  // The keys of the heater are toggles: a press only goes out when the
+  // function is not in the wanted state yet.
+  void setFunctionState(const char* command, const bool wantOn) {
+    if (heater.isOn(command) == wantOn) {
+      console.log()
+        .bracket(F("homekit"))
+        .section(command)
+        .section(F("state"), VictorHelpers::toOnOffName(wantOn))
+        .section(F("action"), F("already"));
+      return;
+    }
+    const String name(command);
+    if (!heater.apply(name)) {
+      return;
+    }
+    const auto result = radio.send(name);
+    console.log()
+      .bracket(F("send"))
+      .section(command)
+      .section(F("result"), OppleFE6300::describe(result));
+    syncHomeKit();
+  }
+
+  // The power switch turns every mode off and leaves the light alone, like
+  // the power key of the remote. Turning it on does nothing: the heater has
+  // no way to resume a mode on its own.
+  void setPower(const bool wantOn) {
+    if (wantOn) {
+      console.log()
+        .bracket(F("homekit"))
+        .section(F("power"))
+        .section(F("action"), F("on does nothing"));
+      // The state does not change; tell Home, so it shows the switch as it is.
+      homekit_characteristic_notify(&powerOnState, powerOnState.value);
+      return;
+    }
+    const String command(F("powerOff"));
+    heater.apply(command);
+    const auto result = radio.send(command);
+    console.log()
+      .bracket(F("send"))
+      .section(F("powerOff"))
+      .section(F("result"), OppleFE6300::describe(result));
+    syncHomeKit();
+  }
+
   void onPressed(const __FlashStringHelper* source, const String& command) {
     if (heater.apply(command)) {
       console.log()
         .bracket(F("state"))
         .section(source, heater.describe());
-    }
-  }
-
-  // Maps a HomeKit heater target state to a heater command name. The heater
-  // keys are toggles, so a target maps to a press like the web buttons do.
-  String heaterCommandOf(uint8_t state) {
-    switch (state) {
-      case 0: return String(F("powerOff"));
-      case 1: return String(F("heat"));
-      case 2: return String(F("blow"));
-      case 3: return String(F("dry"));
-      default: return String(F("powerOff"));
+      syncHomeKit();
     }
   }
 
@@ -215,20 +311,20 @@ void setup(void) {
   // Web: the buttons are key presses on the heater, so they go through the same
   // send path as the remote's; the heater ignores command names it does not know.
   appMain->webPortal->onServiceGet = [](std::vector<TextValueModel>& states, std::vector<TextValueModel>& buttons) {
-    states.push_back({ .text = F("Blow"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("blow"))) });
-    states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("heat"))) });
     states.push_back({ .text = F("Light"),     .value = VictorHelpers::toOnOffName(heater.isOn(F("light"))) });
-    states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("bath"))) });
-    states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(F("dry"))) });
     states.push_back({ .text = F("Ventilate"), .value = VictorHelpers::toOnOffName(heater.isOn(F("ventilate"))) });
+    states.push_back({ .text = F("Blow"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("blow"))) });
+    states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(F("dry"))) });
+    states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("bath"))) });
+    states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("heat"))) });
     states.push_back({ .text = F("Sequence"), .value = hex16(radio.sequence()) });
     buttons.push_back({ .text = F("Power Off"), .value = F("powerOff") });
-    buttons.push_back({ .text = F("Blow"), .value = F("blow") });
-    buttons.push_back({ .text = F("Heat"), .value = F("heat") });
     buttons.push_back({ .text = F("Light"), .value = F("light") });
-    buttons.push_back({ .text = F("Bath"), .value = F("bath") });
-    buttons.push_back({ .text = F("Dry"), .value = F("dry") });
     buttons.push_back({ .text = F("Ventilate"), .value = F("ventilate") });
+    buttons.push_back({ .text = F("Blow"), .value = F("blow") });
+    buttons.push_back({ .text = F("Dry"), .value = F("dry") });
+    buttons.push_back({ .text = F("Bath"), .value = F("bath") });
+    buttons.push_back({ .text = F("Heat"), .value = F("heat") });
   };
   appMain->webPortal->onServicePost = [](const String& value) {
     console.log()
@@ -243,22 +339,22 @@ void setup(void) {
         .bracket(F("send"))
         .section(F("result"), OppleFE6300::describe(result))
         .section(F("sequence"), hasSentSequence ? hex16(d.txSequence) : String(F("-")));
+      syncHomeKit();
     }
   };
 
-  // HomeKit: the heater target becomes a key press, sent through the same path
-  // as the web buttons and the physical remote; the current state is inferred.
-  targetHeaterState.setter = [](const homekit_value_t value) {
-    const auto command = heaterCommandOf(static_cast<uint8_t>(value.uint8_value));
-    console.log()
-      .bracket(F("homekit"))
-      .section(F("target"), String(static_cast<uint8_t>(value.uint8_value)));
-    if (heater.apply(command)) {
-      const auto result = radio.send(command);
-      console.log()
-        .bracket(F("send"))
-        .section(F("result"), OppleFE6300::describe(result));
-    }
+  // HomeKit: one switch per function, the power switch for all modes at
+  // once. The state of a switch is the state of its function.
+  for (auto& binding : switchBindings) {
+    binding.on->setter_ex = [](homekit_characteristic_t* on, const homekit_value_t value) {
+      const auto command = commandOf(on);
+      if (command != nullptr) {
+        setFunctionState(command, value.bool_value);
+      }
+    };
+  }
+  powerOnState.setter_ex = [](homekit_characteristic_t* on, const homekit_value_t value) {
+    setPower(value.bool_value);
   };
   arduino_homekit_setup(&serverConfig);
   onAccessoryIdentify(identify);
