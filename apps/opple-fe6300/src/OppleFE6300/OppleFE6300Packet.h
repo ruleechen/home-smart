@@ -23,14 +23,14 @@
 struct OppleFE6300Packet {
   static constexpr size_t SIZE = 19;
 
-  uint32_t remote = 0;
-  uint8_t prefix[4] = {};
-  uint8_t length[2] = {};
-  uint16_t sequence = 0;
-  uint8_t padding[2] = {};
-  uint8_t type = 0;
-  uint8_t key = 0;
-  uint8_t postfix[3] = {};
+  uint32_t remote     = 0;
+  uint8_t  prefix[4]  = {};
+  uint8_t  length[2]  = {};
+  uint16_t sequence   = 0;
+  uint8_t  padding[2] = {};
+  uint8_t  type       = 0;
+  uint8_t  key        = 0;
+  uint8_t  postfix[3] = {};
 
   void toBytes(uint8_t bytes[SIZE]) const;
 

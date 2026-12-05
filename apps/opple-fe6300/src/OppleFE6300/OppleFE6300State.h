@@ -32,12 +32,12 @@ class OppleFE6300State {
     bool on;
   };
   Function _functions[FUNCTION_COUNT] = {
-    {"heat", true, false},
-    {"blow", true, false},
-    {"light", false, false},
-    {"bath", true, false},
-    {"dry", true, false},
-    {"ventilate", true, false},
+    {"heat",      true,  false},
+    {"blow",      true,  false},
+    {"light",     false, false},
+    {"bath",      true,  false},
+    {"dry",       true,  false},
+    {"ventilate", true,  false},
   };
 
   void _clearModes();

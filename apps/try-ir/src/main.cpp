@@ -9,9 +9,9 @@
 
 const uint16_t kRecvPin = 5;
 const uint16_t kCaptureBufferSize = 1024;
-const uint8_t kTimeout = 50;
+const uint8_t  kTimeout = 50;
 const uint16_t kMinUnknownSize = 12;
-const uint8_t kTolerancePercentage = kTolerance; // kTolerance is normally 25%
+const uint8_t  kTolerancePercentage = kTolerance; // kTolerance is normally 25%
 
 IRrecv receiver(kRecvPin, kCaptureBufferSize, kTimeout, true);
 decode_results results;
