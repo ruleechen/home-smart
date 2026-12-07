@@ -72,12 +72,12 @@ namespace {
   // The order follows the numbers of the switch names in accessory.c: power
   // (handled apart), light, ventilate, blow, dry, bath, heat.
   SwitchBinding switchBindings[] = {
-    { "light", &lightOnState, false },
+    { "light",     &lightOnState,     false },
     { "ventilate", &ventilateOnState, true },
-    { "blow", &blowOnState, true },
-    { "dry", &dryOnState, true },
-    { "bath", &bathOnState, true },
-    { "heat", &heatOnState, true },
+    { "blow",      &blowOnState,      true },
+    { "dry",       &dryOnState,       true },
+    { "bath",      &bathOnState,      true },
+    { "heat",      &heatOnState,      true },
   };
 
   // A mode is running, so the heater is not off.
@@ -176,20 +176,20 @@ namespace {
     const auto d = radio.diagnostics();
     console.log()
       .bracket(F("status"))
-      .section(F("ready"), String(d.ready))
-      .section(F("pkt"), String(d.pktPin))
-      .section(F("r7"), hex16(d.channelRegister))
-      .section(F("r41"), hex16(d.packetConfig))
-      .section(F("r48"), hex16(d.status))
-      .section(F("r52"), hex16(d.fifoControl))
-      .section(F("rssi"), String(d.rssi))
-      .section(F("rx"), String(d.rx.packets))
-      .section(F("copies"), String(d.rx.lastCopies))
-      .section(F("crc"), String(d.rx.crcErrors))
-      .section(F("empty"), String(d.rx.empty))
+      .section(F("ready"),    String(d.ready))
+      .section(F("pkt"),      String(d.pktPin))
+      .section(F("r7"),       hex16(d.channelRegister))
+      .section(F("r41"),      hex16(d.packetConfig))
+      .section(F("r48"),      hex16(d.status))
+      .section(F("r52"),      hex16(d.fifoControl))
+      .section(F("rssi"),     String(d.rssi))
+      .section(F("rx"),       String(d.rx.packets))
+      .section(F("copies"),   String(d.rx.lastCopies))
+      .section(F("crc"),      String(d.rx.crcErrors))
+      .section(F("empty"),    String(d.rx.empty))
       .section(F("oversize"), String(d.rx.oversize))
       .section(F("sequence"), d.hasTxSequence ? hex16(d.txSequence) : String(F("-")))
-      .section(F("state"), heater.describe());
+      .section(F("state"),    heater.describe());
   }
 
   // One line per trace run that ended at or after sinceMs, e.g.
@@ -203,12 +203,12 @@ namespace {
       using Kind = OppleFE6300::TraceEvent::Kind;
       String what;
       switch (e.kind) {
-        case Kind::Packets: what = String(F("rx ")) + hex16(e.sequence); break;
+        case Kind::Packets:  what = String(F("rx ")) + hex16(e.sequence); break;
         case Kind::CrcError: what = F("crc"); break;
-        case Kind::Empty: what = F("empty"); break;
+        case Kind::Empty:    what = F("empty"); break;
         case Kind::Oversize: what = F("oversize"); break;
-        case Kind::Rearm: what = F("rearm"); break;
-        default: what = F("unknown"); break;
+        case Kind::Rearm:    what = F("rearm"); break;
+        default:             what = F("unknown"); break;
       }
       what += String(F(" x")) + String(e.count);
       if (e.kind == Kind::Rearm) {
@@ -311,20 +311,22 @@ void setup(void) {
   // Web: the buttons are key presses on the heater, so they go through the same
   // send path as the remote's; the heater ignores command names it does not know.
   appMain->webPortal->onServiceGet = [](std::vector<TextValueModel>& states, std::vector<TextValueModel>& buttons) {
+    // states
     states.push_back({ .text = F("Light"),     .value = VictorHelpers::toOnOffName(heater.isOn(F("light"))) });
     states.push_back({ .text = F("Ventilate"), .value = VictorHelpers::toOnOffName(heater.isOn(F("ventilate"))) });
     states.push_back({ .text = F("Blow"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("blow"))) });
     states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(F("dry"))) });
     states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("bath"))) });
     states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("heat"))) });
-    states.push_back({ .text = F("Sequence"), .value = hex16(radio.sequence()) });
+    states.push_back({ .text = F("Sequence"),  .value = hex16(radio.sequence()) });
+    // buttons
     buttons.push_back({ .text = F("Power Off"), .value = F("powerOff") });
-    buttons.push_back({ .text = F("Light"), .value = F("light") });
+    buttons.push_back({ .text = F("Light"),     .value = F("light") });
     buttons.push_back({ .text = F("Ventilate"), .value = F("ventilate") });
-    buttons.push_back({ .text = F("Blow"), .value = F("blow") });
-    buttons.push_back({ .text = F("Dry"), .value = F("dry") });
-    buttons.push_back({ .text = F("Bath"), .value = F("bath") });
-    buttons.push_back({ .text = F("Heat"), .value = F("heat") });
+    buttons.push_back({ .text = F("Blow"),      .value = F("blow") });
+    buttons.push_back({ .text = F("Dry"),       .value = F("dry") });
+    buttons.push_back({ .text = F("Bath"),      .value = F("bath") });
+    buttons.push_back({ .text = F("Heat"),      .value = F("heat") });
   };
   appMain->webPortal->onServicePost = [](const String& value) {
     console.log()

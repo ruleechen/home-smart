@@ -32,8 +32,8 @@ class OppleFE6300 {
     NotReady,        // begin() was not called or its register check failed.
     UnknownCommand,  // No key with that name in opple-fe6300.json.
     PktMismatch,     // PKT GPIO disagrees with the PKT_FLAG status bit: wiring/polarity.
-    PktStuck,     // PKT did not clear when TX was enabled.
-    Timeout,      // PKT never became active within the TX timeout.
+    PktStuck,        // PKT did not clear when TX was enabled.
+    Timeout,         // PKT never became active within the TX timeout.
   };
 
   // Largest payload that fits the FIFO together with its length byte.
@@ -56,7 +56,7 @@ class OppleFE6300 {
     // presses this side did not hear (while sending, or deaf), which may leave
     // the inferred state stale; the trace tells the two apart.
     uint16_t skipped;
-    uint32_t previousCopies;  // Copies received of the previous press.
+    uint32_t previousCopies;    // Copies received of the previous press.
     uint16_t sequence() const;  // Press counter; 0 unless remoteFormat.
     uint32_t address() const;   // Remote address; 0 unless remoteFormat.
   };

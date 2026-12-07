@@ -69,7 +69,7 @@ void setEventState(const uint8_t index, const ProgrammableSwitchEvent value, con
   }
   console.log()
     .section(F("button"), String(index))
-    .section(F("state"), toProgrammableSwitchEventName(value))
+    .section(F("state"),  toProgrammableSwitchEventName(value))
     .section(F("notify"), VictorHelpers::toYesNoName(notify));
 }
 

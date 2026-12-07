@@ -5,14 +5,14 @@
 namespace {
 
   // Field offsets, in packet order.
-  constexpr size_t REMOTE_AT = 0;
-  constexpr size_t PREFIX_AT = 4;
-  constexpr size_t LENGTH_AT = 8;
+  constexpr size_t REMOTE_AT   = 0;
+  constexpr size_t PREFIX_AT   = 4;
+  constexpr size_t LENGTH_AT   = 8;
   constexpr size_t SEQUENCE_AT = 10;
-  constexpr size_t PADDING_AT = 12;
-  constexpr size_t TYPE_AT = 14;
-  constexpr size_t KEY_AT = 15;
-  constexpr size_t POSTFIX_AT = 16;
+  constexpr size_t PADDING_AT  = 12;
+  constexpr size_t TYPE_AT     = 14;
+  constexpr size_t KEY_AT      = 15;
+  constexpr size_t POSTFIX_AT  = 16;
 
   template <size_t N>
   bool equal(const uint8_t (&a)[N], const uint8_t (&b)[N]) {
