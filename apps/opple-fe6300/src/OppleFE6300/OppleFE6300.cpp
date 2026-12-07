@@ -155,6 +155,10 @@ size_t OppleFE6300::commandCount() const {
   return _model == nullptr ? 0 : _model->keys.size();
 }
 
+bool OppleFE6300::ready() const {
+  return _ready;
+}
+
 OppleFE6300::TxResult OppleFE6300::send(const String& name) {
   if (!_ready) {
     return TxResult::NotReady;

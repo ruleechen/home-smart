@@ -318,6 +318,7 @@ void setup(void) {
     states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(F("dry"))) });
     states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("bath"))) });
     states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("heat"))) });
+    states.push_back({ .text = F("Radio"),     .value = VictorHelpers::toReadyName(radio.ready()) });
     states.push_back({ .text = F("Sequence"),  .value = hex16(radio.sequence()) });
     // buttons
     buttons.push_back({ .text = F("Power Off"), .value = F("powerOff") });

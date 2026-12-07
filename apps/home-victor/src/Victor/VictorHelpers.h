@@ -6,26 +6,23 @@
 
 namespace Victor {
 
-  class VictorHelpers {
-   public:
-    static String randomString(uint8_t length) {
+  namespace VictorHelpers {
+
+    inline String randomString(uint8_t length) {
       auto result = String(F(""));
       result.reserve(length);
       uint8_t generated = 0;
       while (generated < length) {
         // .platformio/packages/framework-arduinoespressif8266/cores/esp8266/WMath.cpp
         const byte randomValue = random(0, 26);
-        char letter = randomValue + 'a';
-        if (randomValue > 26) {
-          letter = (randomValue - 26);
-        }
+        const char letter = static_cast<char>(randomValue + 'a');
         result += letter;
         generated++;
       }
       return result;
     }
 
-    static std::vector<String> splitString(const String& str, const String& delimiter) {
+    inline std::vector<String> splitString(const String& str, const String& delimiter) {
       std::vector<String> parts;
       const auto delimiterLength = delimiter.length();
       auto searchFrom = 0;
@@ -41,27 +38,31 @@ namespace Victor {
       return parts;
     }
 
-    static String toYesNoName(bool state) {
+    inline String toYesNoName(bool state) {
       return state ? F("Yes") : F("No");
     }
 
-    static String toOnOffName(bool state) {
+    inline String toOnOffName(bool state) {
       return state ? F("On") : F("Off");
     }
 
-    static String toPercentage(float state) {
+    inline String toReadyName(bool state) {
+      return state ? F("Ready") : F("Not Ready");
+    }
+
+    inline String toPercentage(float state) {
       return String(state) + F("%");
     }
 
-    static String appendFilter(String value, String filter) {
+    inline String appendFilter(const String& value, const String& filter) {
       return value + F("|") + filter;
     }
 
-    static String toMillisAgo(unsigned long state) {
+    inline String toMillisAgo(unsigned long state) {
       return appendFilter(String(state), F("ago"));
     }
 
-  };
+  } // namespace VictorHelpers
 
 } // namespace Victor
 
