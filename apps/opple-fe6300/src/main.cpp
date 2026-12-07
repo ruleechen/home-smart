@@ -66,29 +66,18 @@ namespace {
   struct SwitchBinding {
     const char* command;
     homekit_characteristic_t* on;
-    bool mode;  // The modes are exclusive; the light runs on its own.
   };
 
   // The order follows the numbers of the switch names in accessory.c: power
   // (handled apart), light, ventilate, blow, dry, bath, heat.
   SwitchBinding switchBindings[] = {
-    { "light",     &lightOnState,     false },
-    { "ventilate", &ventilateOnState, true },
-    { "blow",      &blowOnState,      true },
-    { "dry",       &dryOnState,       true },
-    { "bath",      &bathOnState,      true },
-    { "heat",      &heatOnState,      true },
+    { "light",     &lightOnState },
+    { "ventilate", &ventilateOnState },
+    { "blow",      &blowOnState },
+    { "dry",       &dryOnState },
+    { "bath",      &bathOnState },
+    { "heat",      &heatOnState },
   };
-
-  // A mode is running, so the heater is not off.
-  bool anyModeOn() {
-    for (auto& binding : switchBindings) {
-      if (binding.mode && heater.isOn(binding.command)) {
-        return true;
-      }
-    }
-    return false;
-  }
 
   // Home reads the state of a switch; only a changed one is notified.
   void setSwitchState(homekit_characteristic_t* on, const bool state) {
@@ -101,7 +90,7 @@ namespace {
 
   // Pushes the inferred state to Home.
   void syncHomeKit() {
-    setSwitchState(&powerOnState, anyModeOn());
+    setSwitchState(&powerOnState, heater.anyModeOn());
     for (auto& binding : switchBindings) {
       setSwitchState(binding.on, heater.isOn(binding.command));
     }

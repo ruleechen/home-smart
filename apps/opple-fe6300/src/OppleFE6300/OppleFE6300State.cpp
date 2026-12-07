@@ -34,6 +34,15 @@ bool OppleFE6300State::isOn(const String& function) const {
   return found != nullptr && found->on;
 }
 
+bool OppleFE6300State::anyModeOn() const {
+  for (const auto& function : _functions) {
+    if (function.mode && function.on) {
+      return true;
+    }
+  }
+  return false;
+}
+
 String OppleFE6300State::describe() const {
   String text;
   for (const auto& function : _functions) {

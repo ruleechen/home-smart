@@ -22,6 +22,9 @@ class OppleFE6300State {
   // False for an unknown name.
   bool isOn(const String& function) const;
 
+  // Whether one of the exclusive modes is running, so the heater is not off.
+  bool anyModeOn() const;
+
   // "light:on heat:off ...", for the console.
   String describe() const;
 
