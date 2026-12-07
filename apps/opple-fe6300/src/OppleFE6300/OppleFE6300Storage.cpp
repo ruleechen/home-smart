@@ -35,8 +35,8 @@ void OppleFE6300Storage::_serialize(const OppleFE6300Model* model, DynamicJsonDo
 void OppleFE6300Storage::_deserialize(OppleFE6300Model* model, const DynamicJsonDocument& doc) {
   const JsonObjectConst packet = doc[F("packet")];
   auto& p = model->packet;
-  uint8_t remote[4];
-  uint8_t sequence[2];
+  uint8_t remote[4] = {};
+  uint8_t sequence[2] = {};
   parseHex(packet[F("remote")],   remote,    sizeof(remote));
   parseHex(packet[F("prefix")],   p.prefix,  sizeof(p.prefix));
   parseHex(packet[F("length")],   p.length,  sizeof(p.length));
@@ -49,7 +49,7 @@ void OppleFE6300Storage::_deserialize(OppleFE6300Model* model, const DynamicJson
 
   const JsonObjectConst keys = packet[F("keys")];
   for (const JsonPairConst item : keys) {
-    uint8_t code;
+    uint8_t code = 0;
     parseHex(item.value().as<const char*>(), &code, sizeof(code));
     model->keys.push_back({item.key().c_str(), code});
   }
