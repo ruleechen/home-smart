@@ -155,6 +155,18 @@ size_t OppleFE6300::commandCount() const {
   return _model == nullptr ? 0 : _model->keys.size();
 }
 
+bool OppleFE6300::hasCommand(const char* name) const {
+  if (_model == nullptr || name == nullptr) {
+    return false;
+  }
+  for (const auto& key : _model->keys) {
+    if (key.name == name) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool OppleFE6300::ready() const {
   return _ready;
 }

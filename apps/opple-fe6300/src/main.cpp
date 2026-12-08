@@ -8,6 +8,7 @@
 #include <Victor/VictorHelpers.h>
 
 #include "./OppleFE6300/OppleFE6300.h"
+#include "./OppleFE6300/OppleFE6300Command.h"
 #include "./OppleFE6300/OppleFE6300State.h"
 #include "./OppleHelper/OppleHelper.h"
 
@@ -68,15 +69,16 @@ namespace {
     homekit_characteristic_t* on;
   };
 
-  // The order follows the numbers of the switch names in accessory.c: power
-  // (handled apart), light, ventilate, blow, dry, bath, heat.
+  // The order follows the commands in OppleFE6300Command.h: power (handled
+  // apart), bath, blow, light, dry, heat, ventilate. accessory.c keeps its own
+  // order, the numbers of the switch names.
   SwitchBinding switchBindings[] = {
-    { "light",     &lightOnState },
-    { "ventilate", &ventilateOnState },
-    { "blow",      &blowOnState },
-    { "dry",       &dryOnState },
-    { "bath",      &bathOnState },
-    { "heat",      &heatOnState },
+    { OppleFE6300Command::Bath,      &bathOnState },
+    { OppleFE6300Command::Blow,      &blowOnState },
+    { OppleFE6300Command::Light,     &lightOnState },
+    { OppleFE6300Command::Dry,       &dryOnState },
+    { OppleFE6300Command::Heat,      &heatOnState },
+    { OppleFE6300Command::Ventilate, &ventilateOnState },
   };
 
   // Home reads the state of a switch; only a changed one is notified.
@@ -142,12 +144,12 @@ namespace {
       homekit_characteristic_notify(&powerOnState, powerOnState.value);
       return;
     }
-    const String command(F("powerOff"));
+    const String command(OppleFE6300Command::PowerOff);
     heater.apply(command);
     const auto result = radio.send(command);
     console.log()
       .bracket(F("send"))
-      .section(F("powerOff"))
+      .section(OppleFE6300Command::PowerOff)
       .section(F("result"), OppleFE6300::describe(result));
     syncHomeKit();
   }
@@ -290,6 +292,17 @@ void setup(void) {
         .bracket(F("radio"))
         .section(F("no commands loaded; upload the filesystem image: pio run -e opple-fe6300 -t uploadfs"));
     }
+    // The names in the firmware and in the config file have to match; a
+    // command that was renamed on one side only is reported here.
+    for (const auto* name : OppleFE6300Command::ALL) {
+      if (!radio.hasCommand(name)) {
+        console.error()
+          .bracket(F("radio"))
+          .section(F("unknown command"))
+          .section(name)
+          .section(F("hint"), F("update opple-fe6300.json and upload the filesystem"));
+      }
+    }
   } else {
     console.error()
       .bracket(F("radio"))
@@ -301,22 +314,22 @@ void setup(void) {
   // send path as the remote's; the heater ignores command names it does not know.
   appMain->webPortal->onServiceGet = [](std::vector<TextValueModel>& states, std::vector<TextValueModel>& buttons) {
     // states
-    states.push_back({ .text = F("Light"),     .value = VictorHelpers::toOnOffName(heater.isOn(F("light"))) });
-    states.push_back({ .text = F("Ventilate"), .value = VictorHelpers::toOnOffName(heater.isOn(F("ventilate"))) });
-    states.push_back({ .text = F("Blow"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("blow"))) });
-    states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(F("dry"))) });
-    states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("bath"))) });
-    states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(F("heat"))) });
+    states.push_back({ .text = F("Bath"),      .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Bath)) });
+    states.push_back({ .text = F("Blow"),      .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Blow)) });
+    states.push_back({ .text = F("Light"),     .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Light)) });
+    states.push_back({ .text = F("Dry"),       .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Dry)) });
+    states.push_back({ .text = F("Heat"),      .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Heat)) });
+    states.push_back({ .text = F("Ventilate"), .value = VictorHelpers::toOnOffName(heater.isOn(OppleFE6300Command::Ventilate)) });
     states.push_back({ .text = F("Radio"),     .value = VictorHelpers::toReadyName(radio.ready()) });
     states.push_back({ .text = F("Sequence"),  .value = hex16(radio.sequence()) });
     // buttons
-    buttons.push_back({ .text = F("Power Off"), .value = F("powerOff") });
-    buttons.push_back({ .text = F("Light"),     .value = F("light") });
-    buttons.push_back({ .text = F("Ventilate"), .value = F("ventilate") });
-    buttons.push_back({ .text = F("Blow"),      .value = F("blow") });
-    buttons.push_back({ .text = F("Dry"),       .value = F("dry") });
-    buttons.push_back({ .text = F("Bath"),      .value = F("bath") });
-    buttons.push_back({ .text = F("Heat"),      .value = F("heat") });
+    buttons.push_back({ .text = F("Power Off"), .value = OppleFE6300Command::PowerOff });
+    buttons.push_back({ .text = F("Bath"),      .value = OppleFE6300Command::Bath });
+    buttons.push_back({ .text = F("Blow"),      .value = OppleFE6300Command::Blow });
+    buttons.push_back({ .text = F("Light"),     .value = OppleFE6300Command::Light });
+    buttons.push_back({ .text = F("Dry"),       .value = OppleFE6300Command::Dry });
+    buttons.push_back({ .text = F("Heat"),      .value = OppleFE6300Command::Heat });
+    buttons.push_back({ .text = F("Ventilate"), .value = OppleFE6300Command::Ventilate });
   };
   appMain->webPortal->onServicePost = [](const String& value) {
     console.log()

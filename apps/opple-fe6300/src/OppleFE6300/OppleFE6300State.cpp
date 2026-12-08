@@ -1,11 +1,7 @@
 #include "./OppleFE6300State.h"
 
-namespace {
-  const char* const POWER_OFF = "powerOff";
-} // namespace
-
 bool OppleFE6300State::apply(const String& command) {
-  if (command == POWER_OFF) {
+  if (command == OppleFE6300Command::PowerOff) {
     _clearModes();
     return true;
   }

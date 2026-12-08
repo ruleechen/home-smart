@@ -72,6 +72,8 @@ class OppleFE6300 {
   bool begin();
   uint8_t channel() const;
   size_t commandCount() const;
+  // True when the config has a key with that command name.
+  bool hasCommand(const char* name) const;
   // True when the chip answered the register check in begin(). False means the
   // radio is disabled: send() refuses every command and nothing is on the air.
   bool ready() const;
