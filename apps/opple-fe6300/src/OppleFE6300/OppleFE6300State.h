@@ -2,6 +2,7 @@
 #define OppleFE6300State_h
 
 #include <Arduino.h>
+#include "./OppleFE6300Command.h"
 
 // Heater state inferred from key presses: the heater never reports it.
 // Verified on the heater:
@@ -35,12 +36,12 @@ class OppleFE6300State {
     bool on;
   };
   Function _functions[FUNCTION_COUNT] = {
-    {"heat",      true,  false},
-    {"blow",      true,  false},
-    {"light",     false, false},
-    {"bath",      true,  false},
-    {"dry",       true,  false},
-    {"ventilate", true,  false},
+    {OppleFE6300Command::Bath,      true,  false},
+    {OppleFE6300Command::Blow,      true,  false},
+    {OppleFE6300Command::Light,     false, false},
+    {OppleFE6300Command::Dry,       true,  false},
+    {OppleFE6300Command::Heat,      true,  false},
+    {OppleFE6300Command::Ventilate, true,  false},
   };
 
   void _clearModes();

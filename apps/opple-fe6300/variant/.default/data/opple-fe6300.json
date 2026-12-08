@@ -8,11 +8,11 @@
     "type": "03",
     "keys": {
       "powerOff": "50",
-      "blow": "3B",
-      "heat": "3F",
-      "light": "37",
       "bath": "5A",
+      "blow": "3B",
+      "light": "37",
       "dry": "90",
+      "heat": "3F",
       "ventilate": "39"
     },
     "postfix": "005701"
