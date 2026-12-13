@@ -11,6 +11,10 @@ const DIR_DATA = "data";
 const DIR_VARIANT = "variant";
 const DIR_DEFAULT = ".default";
 
+// projs
+const PROJ_HOME_VICTOR = "home-victor";
+const PROJ_HOME_ESP8266 = "home-esp8266";
+
 // argv
 const {
   argv: {
@@ -52,26 +56,35 @@ const ig = ignore();
 ig.add(fse.readFileSync(PATH_ROOT_IG).toString());
 
 function clean() {
-  if (pioEnv === "home-esp8266") {
+  if (pioEnv === PROJ_HOME_ESP8266) {
     del.sync([PATH_DATA_WEB], { force: true });
-  } else {
+  } else if (pioEnv !== PROJ_HOME_VICTOR) {
     del.sync([PATH_DATA], { force: true });
   }
 }
 
 function buildDeps() {
   if (fse.existsSync(PATH_DEPS)) {
-    const libDir = path.resolve(PATH_DEPS, "home-esp8266", DIR_DATA);
-    if (fse.existsSync(libDir)) {
-      const refDataPath = path.relative(__dirname, PATH_DATA);
-      fse.copySync(libDir, PATH_DATA, {
-        overwrite: true,
-        filter: (src, dest) => {
-          const relDest = path.relative(__dirname, dest);
-          return relDest === refDataPath || ig.ignores(relDest);
-        },
+    [PROJ_HOME_ESP8266, PROJ_HOME_VICTOR].forEach(proj => {
+      // local path deps (e.g. "apps/home-victor") are installed by PlatformIO as
+      // "<name>@src-<hash>", while registry libs keep the plain "<name>" folder,
+      // so match both when looking for the library's data directory
+      const libDataDirs = fse
+        .readdirSync(PATH_DEPS)
+        .filter(name => name === proj || name.startsWith(`${proj}@`))
+        .map(name => path.resolve(PATH_DEPS, name, DIR_DATA))
+        .filter(libDir => fse.existsSync(libDir));
+      const refDataPath = path.relative(__dirname, PATH_DATA).split(path.sep).join("/");
+      libDataDirs.forEach(libDir => {
+        fse.copySync(libDir, PATH_DATA, {
+          overwrite: true,
+          filter: (src, dest) => {
+            const relDest = path.relative(__dirname, dest).split(path.sep).join("/");
+            return relDest === refDataPath || ig.ignores(relDest);
+          },
+        });
       });
-    }
+    });
   }
 }
 
@@ -89,7 +102,7 @@ function mergeVariant() {
 }
 
 async function buildFS() {
-  if (pioEnv === "home-esp8266") {
+  if (pioEnv === PROJ_HOME_ESP8266) {
     cp.execSync(`yarn workspace ${pioEnv} build-web --buildEnv release`, {
       stdio: "inherit",
     });
