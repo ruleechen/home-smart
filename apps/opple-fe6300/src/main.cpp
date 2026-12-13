@@ -3,6 +3,7 @@
 #include <arduino_homekit_server.h>
 
 #include <Victor/AppMain/AppMain.h>
+#include <Victor/WiFi/VictorWiFi.h>
 #include <Victor/Console/Console.h>
 #include <Victor/BuiltinLed/BuiltinLed.h>
 #include <Victor/VictorHelpers.h>
@@ -19,6 +20,8 @@ using OppleHelper::hex16;
 using OppleHelper::hex32;
 
 AppMain* appMain = nullptr;
+String hostName;
+String serialNumber;
 
 extern "C" homekit_characteristic_t powerOnState;
 extern "C" homekit_characteristic_t lightOnState;
@@ -27,11 +30,7 @@ extern "C" homekit_characteristic_t blowOnState;
 extern "C" homekit_characteristic_t dryOnState;
 extern "C" homekit_characteristic_t bathOnState;
 extern "C" homekit_characteristic_t heatOnState;
-extern "C" homekit_characteristic_t accessoryManufacturer;
 extern "C" homekit_characteristic_t accessorySerialNumber;
-extern "C" homekit_characteristic_t accessoryModel;
-extern "C" homekit_characteristic_t accessoryVersion;
-extern "C" homekit_characteristic_t accessoryIdentify;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_server_config_t serverConfig;
 extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
@@ -348,6 +347,11 @@ void setup(void) {
     }
   };
 
+  // setup homekit server
+  hostName     = victorWiFi.getHostName();
+  serialNumber = String(accessorySerialNumber.value.string_value) + "/" + victorWiFi.getHostId();
+  accessoryNameInfo.value.string_value     = const_cast<char*>(hostName.c_str());
+  accessorySerialNumber.value.string_value = const_cast<char*>(serialNumber.c_str());
   // HomeKit: one switch per function, the power switch for all modes at
   // once. The state of a switch is the state of its function.
   for (auto& binding : switchBindings) {
