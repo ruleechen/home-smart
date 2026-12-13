@@ -1,6 +1,7 @@
 #include "./OppleFE6300.h"
 
 #include <SPI.h>
+#include <Victor/BuiltinLed/BuiltinLed.h>
 
 namespace {
 
@@ -99,6 +100,10 @@ namespace {
   // A burst lasts ~160 ms. The same payload again within this window, measured
   // from the previous repeat, is the same press (a held key keeps extending it).
   constexpr uint32_t REPEAT_WINDOW_MS = 1000;
+
+  // One blink of the ESP-12F LED for a command that went out or a new press
+  // that came in; the heater itself gives no sign that it acted.
+  constexpr uint16_t LED_FLASH_MS = 50;
 
 } // namespace
 
@@ -202,6 +207,9 @@ OppleFE6300::TxResult OppleFE6300::send(const String& name) {
     }
   }
   _listen();
+  if (result == TxResult::Ok) {
+    Victor::Components::builtinLed.flash(LED_FLASH_MS);
+  }
   return result;
 }
 
@@ -295,6 +303,7 @@ bool OppleFE6300::receive(RxPacket& packet) {
     }
   }
   _lastRx = packet;
+  Victor::Components::builtinLed.flash(LED_FLASH_MS);
   return true;
 }
 
