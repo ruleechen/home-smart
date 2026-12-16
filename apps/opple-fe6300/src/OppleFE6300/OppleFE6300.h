@@ -61,7 +61,7 @@ class OppleFE6300 {
     uint32_t address() const;   // Remote address; 0 unless remoteFormat.
   };
 
-  explicit OppleFE6300(const Pins& pins, const char* commandsPath = "/opple-fe6300.json");
+  explicit OppleFE6300(const Pins& pins, const char* filePath = "/opple-fe6300.json");
   ~OppleFE6300();
 
   // Loads the remote config (LittleFS must already be mounted), initializes SPI,

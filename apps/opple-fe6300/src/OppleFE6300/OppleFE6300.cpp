@@ -107,8 +107,8 @@ namespace {
 
 } // namespace
 
-OppleFE6300::OppleFE6300(const Pins& pins, const char* commandsPath)
-  : _pins(pins), _storage(commandsPath) {}
+OppleFE6300::OppleFE6300(const Pins& pins, const char* filePath)
+  : _pins(pins), _storage(filePath) {}
 
 OppleFE6300::~OppleFE6300() {
   delete _rf;
