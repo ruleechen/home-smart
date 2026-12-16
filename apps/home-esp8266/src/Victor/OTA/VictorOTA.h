@@ -16,7 +16,7 @@ namespace Victor::Components {
 
   class VictorOTA {
    public:
-    void setup(const char* settingFile = "/ota.json");
+    void setup(const char* filePath = "/ota.json");
     String getCurrentVersion() const;
     String checkNewVersion();
     void update(const String& version, const OtaType type);

@@ -10,7 +10,7 @@
 namespace Victor::Components {
   class VictorWiFi {
    public:
-    void setup(const char* settingFile = "/wifi.json");
+    void setup(const char* filePath = "/wifi.json");
     void reset();
     WiFiMode_t getMode() const;
     void setMode(WiFiMode_t mode);

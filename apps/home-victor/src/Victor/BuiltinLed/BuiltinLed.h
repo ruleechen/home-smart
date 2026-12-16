@@ -18,7 +18,7 @@ namespace Victor::Components {
    public:
     BuiltinLed();
     ~BuiltinLed();
-    void setup(const char* configFile = "/led.json");
+    void setup(const char* filePath = "/led.json");
     void turnOn();
     void turnOff();
     void toggle();

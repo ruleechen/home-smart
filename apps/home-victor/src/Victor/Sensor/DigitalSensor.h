@@ -8,7 +8,7 @@
 namespace Victor::Components {
   class DigitalSensor : public StateSensor<bool> {
    public:
-    DigitalSensor(const char* pinJson);
+    DigitalSensor(const char* filePath);
     ~DigitalSensor();
     void loop();
     bool isAvailable();

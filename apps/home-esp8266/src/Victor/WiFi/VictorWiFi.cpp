@@ -5,8 +5,8 @@
 
 namespace Victor::Components {
 
-  void VictorWiFi::setup(const char* settingFile) {
-    _storage = new WiFiStorage(settingFile);
+  void VictorWiFi::setup(const char* filePath) {
+    _storage = new WiFiStorage(filePath);
 
     setMode(WIFI_AP_STA);
     WiFi.persistent(true);

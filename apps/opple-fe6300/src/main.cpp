@@ -45,12 +45,12 @@ void identify(const homekit_value_t value) {
 namespace {
 
   // ESP-12F / NodeMCU Hardware SPI (HSPI):
-  //   SCK = GPIO14 / NodeMCU D5
+  //   CLK  = GPIO14 / NodeMCU D5
   //   MISO = GPIO12 / NodeMCU D6
   //   MOSI = GPIO13 / NodeMCU D7
   constexpr OppleFE6300::Pins RF_PINS = {
-    4,   // CS = GPIO4 /  NodeMCU D2
-    5,   // PKT = GPIO5 / NodeMCU D1
+    4,   // SS  = GPIO4  / NodeMCU D2
+    5,   // PKT = GPIO5  / NodeMCU D1
     16,  // RST = GPIO16 / NodeMCU D0
   };
 

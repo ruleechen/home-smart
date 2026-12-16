@@ -27,8 +27,8 @@ namespace {
     }
   }
 
-  void BuiltinLed::setup(const char* configFile) {
-    const auto storage = new PinStorage(configFile);
+  void BuiltinLed::setup(const char* filePath) {
+    const auto storage = new PinStorage(filePath);
     const auto config = storage->load();
     delete storage;
     if (config != nullptr && config->enable) {

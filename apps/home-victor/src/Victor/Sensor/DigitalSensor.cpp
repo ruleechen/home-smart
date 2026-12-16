@@ -5,8 +5,8 @@
 
 namespace Victor::Components {
 
-  DigitalSensor::DigitalSensor(const char* pinJson) : StateSensor(false) {
-    const auto storage = new PinStorage(pinJson);
+  DigitalSensor::DigitalSensor(const char* filePath) : StateSensor(false) {
+    const auto storage = new PinStorage(filePath);
     const auto config = storage->load();
     delete storage;
     if (config != nullptr && config->enable) {

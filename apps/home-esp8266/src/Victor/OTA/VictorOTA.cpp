@@ -5,8 +5,8 @@
 
 namespace Victor::Components {
 
-  void VictorOTA::setup(const char* settingFile) {
-    _storage = new OtaStorage(settingFile);
+  void VictorOTA::setup(const char* filePath) {
+    _storage = new OtaStorage(filePath);
     // ESPhttpUpdate.setAuthorization(user, password);
     ESPhttpUpdate.setLedPin(LED_BUILTIN, LOW);
     // hook events
