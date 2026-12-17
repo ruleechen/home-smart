@@ -18,80 +18,86 @@ extern "C" homekit_characteristic_t eventState3;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
 
-TimesCounter times(1000);
-ActionButtonInterrupt* button1 = nullptr;
-ActionButtonInterrupt* button2 = nullptr;
-ActionButtonInterrupt* button3 = nullptr;
-
-// format: uint8; HAP section 9.75; 0 = Single Press, 1 = Double Press, 2 = Long Press
-enum ProgrammableSwitchEvent {
-  BUTTON_EVENT_SINGLE_PRESS = 0,
-  BUTTON_EVENT_DOUBLE_PRESS = 1,
-  BUTTON_EVENT_LONG_PRESS   = 2,
-};
-
-String toProgrammableSwitchEventName(const uint8_t state) {
-  return (
-    state == BUTTON_EVENT_SINGLE_PRESS ? F("Single Press") :
-    state == BUTTON_EVENT_DOUBLE_PRESS ? F("Double Press") :
-    state == BUTTON_EVENT_LONG_PRESS   ? F("Long Press") : F("Unknown")
-  );
-}
-
-void setEventState(const uint8_t index, const ProgrammableSwitchEvent value, const bool notify) {
-  builtinLed.flash();
-  homekit_characteristic_t eventState;
-  if (index == 1) {
-    eventState = eventState1;
-  } else if (index == 2) {
-    eventState = eventState2;
-  } else if (index == 3) {
-    eventState = eventState3;
-  } else {
-    return;
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-  eventState.value.uint8_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&eventState, eventState.value);
-  }
-  console.log()
-    .section(F("button"), String(index))
-    .section(F("state"),  toProgrammableSwitchEventName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-void buttonAction(const uint8_t index, const ButtonAction action) {
-  console.log()
-    .section(F("button"), String(index))
-    .section(F("action"), String(action));
-  if (action == BUTTON_ACTION_PRESSED) {
-    setEventState(index, BUTTON_EVENT_SINGLE_PRESS, connective);
-  } else if (action == BUTTON_ACTION_RELEASED) {
-    times.count(); // count only for real button released
-  } else if (action == BUTTON_ACTION_DOUBLE_PRESSED) {
-    setEventState(index, BUTTON_EVENT_DOUBLE_PRESS, connective);
-    builtinLed.flash(500);
-  } else if (action == BUTTON_ACTION_PRESSED_HOLD_L1) {
-    setEventState(index, BUTTON_EVENT_LONG_PRESS, connective);
-    builtinLed.flash(1000);
-  } else if (action == BUTTON_ACTION_PRESSED_HOLD_L2) {
-    homekit_server_reset();
-    ESP.restart();
+  TimesCounter times(1000);
+  ActionButtonInterrupt* button1 = nullptr;
+  ActionButtonInterrupt* button2 = nullptr;
+  ActionButtonInterrupt* button3 = nullptr;
+
+  // format: uint8; HAP section 9.75; 0 = Single Press, 1 = Double Press, 2 = Long Press
+  enum ProgrammableSwitchEvent {
+    BUTTON_EVENT_SINGLE_PRESS = 0,
+    BUTTON_EVENT_DOUBLE_PRESS = 1,
+    BUTTON_EVENT_LONG_PRESS   = 2,
+  };
+
+  String toProgrammableSwitchEventName(const uint8_t state) {
+    return (
+      state == BUTTON_EVENT_SINGLE_PRESS ? F("Single Press") :
+      state == BUTTON_EVENT_DOUBLE_PRESS ? F("Double Press") :
+      state == BUTTON_EVENT_LONG_PRESS   ? F("Long Press") : F("Unknown")
+    );
   }
-}
+
+  void setEventState(const uint8_t index, const ProgrammableSwitchEvent value, const bool notify) {
+    builtinLed.flash();
+    homekit_characteristic_t eventState;
+    if (index == 1) {
+      eventState = eventState1;
+    } else if (index == 2) {
+      eventState = eventState2;
+    } else if (index == 3) {
+      eventState = eventState3;
+    } else {
+      return;
+    }
+    eventState.value.uint8_value = value;
+    if (notify) {
+      homekit_characteristic_notify(&eventState, eventState.value);
+    }
+    console.log()
+      .section(F("button"), String(index))
+      .section(F("state"),  toProgrammableSwitchEventName(value))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+  void buttonAction(const uint8_t index, const ButtonAction action) {
+    console.log()
+      .section(F("button"), String(index))
+      .section(F("action"), String(action));
+    if (action == BUTTON_ACTION_PRESSED) {
+      setEventState(index, BUTTON_EVENT_SINGLE_PRESS, connective);
+    } else if (action == BUTTON_ACTION_RELEASED) {
+      times.count(); // count only for real button released
+    } else if (action == BUTTON_ACTION_DOUBLE_PRESSED) {
+      setEventState(index, BUTTON_EVENT_DOUBLE_PRESS, connective);
+      builtinLed.flash(500);
+    } else if (action == BUTTON_ACTION_PRESSED_HOLD_L1) {
+      setEventState(index, BUTTON_EVENT_LONG_PRESS, connective);
+      builtinLed.flash(1000);
+    } else if (action == BUTTON_ACTION_PRESSED_HOLD_L2) {
+      homekit_server_reset();
+      ESP.restart();
+    }
+  }
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();

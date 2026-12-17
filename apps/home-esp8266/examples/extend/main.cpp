@@ -10,7 +10,9 @@
 using namespace Victor;
 using namespace Victor::Components;
 
-WebPortal webPortal(80);
+namespace {
+  WebPortal webPortal(80);
+} // namespace
 
 void setup(void) {
   console.begin(115200);

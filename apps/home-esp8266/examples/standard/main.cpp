@@ -11,8 +11,10 @@
 using namespace Victor;
 using namespace Victor::Components;
 
-VictorRadio radioPortal;
-VictorWeb webPortal(80);
+namespace {
+  VictorRadio radioPortal;
+  VictorWeb webPortal(80);
+} // namespace
 
 void setup(void) {
   console.begin(115200);

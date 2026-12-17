@@ -4,30 +4,34 @@
 using namespace Victor;
 using namespace Victor::Components;
 
-bool ledOn = false;
-void turnLedOn() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  ledOn = true;
-}
-void turnLedOff() {
-  digitalWrite(LED_BUILTIN, LOW);
-  ledOn = false;
-}
-void toggleLed() {
-  if (ledOn) {
-    turnLedOff();
-  } else {
-    turnLedOn();
-  }
-}
-void flashLed(unsigned long ms = 100) {
-  toggleLed();
-  delay(ms); // at least light for some time
-  toggleLed();
-}
+namespace {
 
-DoorSensor* accessory = nullptr;
-static String message = "";
+  bool ledOn = false;
+  void turnLedOn() {
+    digitalWrite(LED_BUILTIN, HIGH);
+    ledOn = true;
+  }
+  void turnLedOff() {
+    digitalWrite(LED_BUILTIN, LOW);
+    ledOn = false;
+  }
+  void toggleLed() {
+    if (ledOn) {
+      turnLedOff();
+    } else {
+      turnLedOn();
+    }
+  }
+  void flashLed(unsigned long ms = 100) {
+    toggleLed();
+    delay(ms); // at least light for some time
+    toggleLed();
+  }
+
+  DoorSensor* accessory = nullptr;
+  static String message = "";
+
+} // namespace
 
 void setup(void) {
   Serial.begin(115200);

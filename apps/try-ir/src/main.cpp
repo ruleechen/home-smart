@@ -7,14 +7,18 @@
 #include <IRtext.h>
 #include <IRutils.h>
 
-const uint16_t kRecvPin = 5;
-const uint16_t kCaptureBufferSize = 1024;
-const uint8_t  kTimeout = 50;
-const uint16_t kMinUnknownSize = 12;
-const uint8_t  kTolerancePercentage = kTolerance; // kTolerance is normally 25%
+namespace {
 
-IRrecv receiver(kRecvPin, kCaptureBufferSize, kTimeout, true);
-decode_results results;
+  const uint16_t kRecvPin = 5;
+  const uint16_t kCaptureBufferSize = 1024;
+  const uint8_t  kTimeout = 50;
+  const uint16_t kMinUnknownSize = 12;
+  const uint8_t  kTolerancePercentage = kTolerance; // kTolerance is normally 25%
+
+  IRrecv receiver(kRecvPin, kCaptureBufferSize, kTimeout, true);
+  decode_results results;
+
+} // namespace
 
 void setup(void) {
   Serial.begin(115200);

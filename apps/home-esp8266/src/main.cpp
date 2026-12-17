@@ -11,10 +11,14 @@
 using namespace Victor;
 using namespace Victor::Components;
 
-AppMain* appMain = nullptr;
-// ActionButtonInput* button = nullptr;
-ActionButtonInterrupt* button = nullptr;
-IntervalOverAuto twoSeconds(2000);
+namespace {
+
+  AppMain* appMain = nullptr;
+  // ActionButtonInput* button = nullptr;
+  ActionButtonInterrupt* button = nullptr;
+  IntervalOverAuto twoSeconds(2000);
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();

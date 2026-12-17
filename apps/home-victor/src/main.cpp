@@ -5,6 +5,10 @@
 
 using namespace Victor;
 
+namespace {
+
+} // namespace
+
 void setup(void) {
   console.begin(115200);
 

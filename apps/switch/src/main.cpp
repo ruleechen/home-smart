@@ -21,54 +21,60 @@ extern "C" homekit_characteristic_t onState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
-String lastActName;
-unsigned long lastActMillis = 0;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
+  String lastActName;
+  unsigned long lastActMillis = 0;
 
-TimesCounter times(1000);
-BinaryIO* binaryIO = nullptr;
-
-# if VICTOR_FEATURES_OCCUPANCY
-  DigitalSensor* sensor = nullptr;
-
-  // format: uint8; HAP section 9.67; 0 = Occupancy is not detected, 1 = Occupancy is detected
-  enum OccupancyDetected {
-    OCCUPANCY_NOT_DETECTED = 0,
-    OCCUPANCY_DETECTED     = 1,
-  };
-
-  OccupancyDetected boolToOccupancy(const bool value) {
-    return value ? OCCUPANCY_DETECTED : OCCUPANCY_NOT_DETECTED;
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
 
-  String toOccupancyName(const uint8_t state) {
-    return (
-      state == OCCUPANCY_NOT_DETECTED ? F("Not Detected") :
-      state == OCCUPANCY_DETECTED     ? F("Detected") : F("Unknown")
-    );
-  }
+  TimesCounter times(1000);
+  BinaryIO* binaryIO = nullptr;
 
-  void setOccupancyState(const OccupancyDetected occupancy, const bool notify) {
-    occupancyState.value.uint8_value = occupancy;
-    if (notify) {
-      homekit_characteristic_notify(&occupancyState, occupancyState.value);
+  # if VICTOR_FEATURES_OCCUPANCY
+    DigitalSensor* sensor = nullptr;
+
+    // format: uint8; HAP section 9.67; 0 = Occupancy is not detected, 1 = Occupancy is detected
+    enum OccupancyDetected {
+      OCCUPANCY_NOT_DETECTED = 0,
+      OCCUPANCY_DETECTED     = 1,
+    };
+
+    OccupancyDetected boolToOccupancy(const bool value) {
+      return value ? OCCUPANCY_DETECTED : OCCUPANCY_NOT_DETECTED;
     }
-    console.log()
-      .section(F("occupancy"), toOccupancyName(occupancy))
-      .section(F("notify"), VictorHelpers::toYesNoName(notify));
-  }
-# endif
+
+    String toOccupancyName(const uint8_t state) {
+      return (
+        state == OCCUPANCY_NOT_DETECTED ? F("Not Detected") :
+        state == OCCUPANCY_DETECTED     ? F("Detected") : F("Unknown")
+      );
+    }
+
+    void setOccupancyState(const OccupancyDetected occupancy, const bool notify) {
+      occupancyState.value.uint8_value = occupancy;
+      if (notify) {
+        homekit_characteristic_notify(&occupancyState, occupancyState.value);
+      }
+      console.log()
+        .section(F("occupancy"), toOccupancyName(occupancy))
+        .section(F("notify"), VictorHelpers::toYesNoName(notify));
+    }
+  # endif
+
+} // namespace
 
 void setOnState(const String actName, const bool value, const bool notify) {
   lastActName = actName;

@@ -19,10 +19,6 @@ using OppleHelper::hex;
 using OppleHelper::hex16;
 using OppleHelper::hex32;
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-
 extern "C" homekit_characteristic_t powerOnState;
 extern "C" homekit_characteristic_t lightOnState;
 extern "C" homekit_characteristic_t ventilateOnState;
@@ -33,16 +29,21 @@ extern "C" homekit_characteristic_t heatOnState;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
-
-bool isIdentified = false;
-
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
 namespace {
+
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
+  }
 
   // ESP-12F / NodeMCU Hardware SPI (HSPI):
   //   CLK  = GPIO14 / NodeMCU D5

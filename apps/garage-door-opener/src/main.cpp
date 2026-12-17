@@ -18,144 +18,150 @@ extern "C" homekit_characteristic_t obstructionState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
 
-RCSwitch rf = RCSwitch();
-DoorSensor* doorSensor = nullptr;
-
-String toDoorStateName(const uint8_t state) {
-  return (
-    state == 0 ? F("Open") :
-    state == 1 ? F("Closed") :
-    state == 2 ? F("Opening") :
-    state == 3 ? F("Closing") :
-    state == 4 ? F("Stopped") : F("Unknown")
-  );
-}
-
-void emitDoorCommand(const DoorCommand command) {
-  ESP.wdtFeed();
-  switch (command) {
-    case DOOR_COMMAND_OPEN:
-      appMain->radioPortal->emit(F("open"));
-      break;
-    case DOOR_COMMAND_CLOSE:
-      appMain->radioPortal->emit(F("close"));
-      break;
-    case DOOR_COMMAND_STOP:
-      appMain->radioPortal->emit(F("stop"));
-      break;
-    default:
-      break;
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-}
 
-void _homekitTargetDoorState(const TargetDoorState targetState, const bool notify) {
-  targetDoorState.value.uint8_value = targetState;
-  if (notify) {
-    homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+  RCSwitch rf = RCSwitch();
+  DoorSensor* doorSensor = nullptr;
+
+  String toDoorStateName(const uint8_t state) {
+    return (
+      state == 0 ? F("Open") :
+      state == 1 ? F("Closed") :
+      state == 2 ? F("Opening") :
+      state == 3 ? F("Closing") :
+      state == 4 ? F("Stopped") : F("Unknown")
+    );
   }
-}
 
-void _homekitCurrentDoorState(const CurrentDoorState currentState, const bool notify) {
-  currentDoorState.value.uint8_value = currentState;
-  if (notify) {
-    homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
-  }
-}
-
-void setTargetDoorState(const TargetDoorState targetState, const bool notify) {
-  // update target state
-  const auto currentState = CurrentDoorState(currentDoorState.value.uint8_value);
-  _homekitTargetDoorState(targetState, notify);
-  // emit radio
-  if (targetState == TARGET_DOOR_STATE_OPEN) {
-    if (currentState != CURRENT_DOOR_STATE_OPEN) {
-      emitDoorCommand(DOOR_COMMAND_OPEN);
-    }
-  } else if (targetState == TARGET_DOOR_STATE_CLOSED) {
-    if (currentState != CURRENT_DOOR_STATE_CLOSED) {
-      emitDoorCommand(DOOR_COMMAND_CLOSE);
+  void emitDoorCommand(const DoorCommand command) {
+    ESP.wdtFeed();
+    switch (command) {
+      case DOOR_COMMAND_OPEN:
+        appMain->radioPortal->emit(F("open"));
+        break;
+      case DOOR_COMMAND_CLOSE:
+        appMain->radioPortal->emit(F("close"));
+        break;
+      case DOOR_COMMAND_STOP:
+        appMain->radioPortal->emit(F("stop"));
+        break;
+      default:
+        break;
     }
   }
-  // adjust current state
-  if (currentState == CURRENT_DOOR_STATE_STOPPED) {
+
+  void _homekitTargetDoorState(const TargetDoorState targetState, const bool notify) {
+    targetDoorState.value.uint8_value = targetState;
+    if (notify) {
+      homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+    }
+  }
+
+  void _homekitCurrentDoorState(const CurrentDoorState currentState, const bool notify) {
+    currentDoorState.value.uint8_value = currentState;
+    if (notify) {
+      homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+    }
+  }
+
+  void setTargetDoorState(const TargetDoorState targetState, const bool notify) {
+    // update target state
+    const auto currentState = CurrentDoorState(currentDoorState.value.uint8_value);
+    _homekitTargetDoorState(targetState, notify);
+    // emit radio
     if (targetState == TARGET_DOOR_STATE_OPEN) {
-      _homekitCurrentDoorState(CURRENT_DOOR_STATE_OPENING, notify);
+      if (currentState != CURRENT_DOOR_STATE_OPEN) {
+        emitDoorCommand(DOOR_COMMAND_OPEN);
+      }
     } else if (targetState == TARGET_DOOR_STATE_CLOSED) {
-      _homekitCurrentDoorState(CURRENT_DOOR_STATE_CLOSING, notify);
+      if (currentState != CURRENT_DOOR_STATE_CLOSED) {
+        emitDoorCommand(DOOR_COMMAND_CLOSE);
+      }
     }
+    // adjust current state
+    if (currentState == CURRENT_DOOR_STATE_STOPPED) {
+      if (targetState == TARGET_DOOR_STATE_OPEN) {
+        _homekitCurrentDoorState(CURRENT_DOOR_STATE_OPENING, notify);
+      } else if (targetState == TARGET_DOOR_STATE_CLOSED) {
+        _homekitCurrentDoorState(CURRENT_DOOR_STATE_CLOSING, notify);
+      }
+    }
+    // log
+    console.log()
+      .bracket(F("door"))
+      .section(F("target"), toDoorStateName(targetState))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
   }
-  // log
-  console.log()
-    .bracket(F("door"))
-    .section(F("target"), toDoorStateName(targetState))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-void setCurrentDoorState(const CurrentDoorState newState, const bool notify) {
-  // update current state
-  const auto currentState = CurrentDoorState(currentDoorState.value.uint8_value);
-  _homekitCurrentDoorState(newState, notify);
-  // adjust target state
-  if (
-    newState == CURRENT_DOOR_STATE_OPEN ||
-    newState == CURRENT_DOOR_STATE_OPENING
-  ) {
-    _homekitTargetDoorState(TARGET_DOOR_STATE_OPEN, notify);
-  } else if (
-    newState == CURRENT_DOOR_STATE_CLOSED ||
-    newState == CURRENT_DOOR_STATE_CLOSING
-  ) {
-    _homekitTargetDoorState(TARGET_DOOR_STATE_CLOSED, notify);
-  } else if (
-    newState == CURRENT_DOOR_STATE_STOPPED
-  ) {
-    _homekitTargetDoorState(TARGET_DOOR_STATE_OPEN, notify);
-    // only when door is not OPEN and CLOSED then we can stop it
+  void setCurrentDoorState(const CurrentDoorState newState, const bool notify) {
+    // update current state
+    const auto currentState = CurrentDoorState(currentDoorState.value.uint8_value);
+    _homekitCurrentDoorState(newState, notify);
+    // adjust target state
     if (
-      currentState != CURRENT_DOOR_STATE_OPEN &&
-      currentState != CURRENT_DOOR_STATE_CLOSED
+      newState == CURRENT_DOOR_STATE_OPEN ||
+      newState == CURRENT_DOOR_STATE_OPENING
     ) {
-      emitDoorCommand(DOOR_COMMAND_STOP);
+      _homekitTargetDoorState(TARGET_DOOR_STATE_OPEN, notify);
+    } else if (
+      newState == CURRENT_DOOR_STATE_CLOSED ||
+      newState == CURRENT_DOOR_STATE_CLOSING
+    ) {
+      _homekitTargetDoorState(TARGET_DOOR_STATE_CLOSED, notify);
+    } else if (
+      newState == CURRENT_DOOR_STATE_STOPPED
+    ) {
+      _homekitTargetDoorState(TARGET_DOOR_STATE_OPEN, notify);
+      // only when door is not OPEN and CLOSED then we can stop it
+      if (
+        currentState != CURRENT_DOOR_STATE_OPEN &&
+        currentState != CURRENT_DOOR_STATE_CLOSED
+      ) {
+        emitDoorCommand(DOOR_COMMAND_STOP);
+      }
     }
-  }
-  // auto stop
-  if (
-    newState == CURRENT_DOOR_STATE_OPEN ||
-    newState == CURRENT_DOOR_STATE_CLOSED
-  ) {
-    const auto setting = doorStorage.load();
-    if (setting != nullptr && setting->autoStop > 0) {
-      // pause some time before emit stop command to wait for door really stopped
-      if (setting->autoStop > 1) { delay(setting->autoStop); }
-      // emit stop command
-      emitDoorCommand(DOOR_COMMAND_STOP);
+    // auto stop
+    if (
+      newState == CURRENT_DOOR_STATE_OPEN ||
+      newState == CURRENT_DOOR_STATE_CLOSED
+    ) {
+      const auto setting = doorStorage.load();
+      if (setting != nullptr && setting->autoStop > 0) {
+        // pause some time before emit stop command to wait for door really stopped
+        if (setting->autoStop > 1) { delay(setting->autoStop); }
+        // emit stop command
+        emitDoorCommand(DOOR_COMMAND_STOP);
+      }
     }
+    // led
+    if (newState == CURRENT_DOOR_STATE_CLOSED) {
+      builtinLed.turnOff(); // safe
+    } else {
+      builtinLed.turnOn(); // warn
+    }
+    // log
+    console.log()
+      .bracket(F("door"))
+      .section(F("current"), toDoorStateName(newState))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
   }
-  // led
-  if (newState == CURRENT_DOOR_STATE_CLOSED) {
-    builtinLed.turnOff(); // safe
-  } else {
-    builtinLed.turnOn(); // warn
-  }
-  // log
-  console.log()
-    .bracket(F("door"))
-    .section(F("current"), toDoorStateName(newState))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();
