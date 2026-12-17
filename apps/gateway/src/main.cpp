@@ -8,68 +8,98 @@
 using namespace Victor;
 using namespace Victor::Components;
 
-bool ledOn = false;
-void turnLedOn() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  ledOn = true;
-}
-void turnLedOff() {
-  digitalWrite(LED_BUILTIN, LOW);
-  ledOn = false;
-}
-void toggleLed() {
-  if (ledOn) {
-    turnLedOff();
-  } else {
-    turnLedOn();
+namespace {
+
+  bool ledOn = false;
+  void turnLedOn() {
+    digitalWrite(LED_BUILTIN, HIGH);
+    ledOn = true;
   }
-}
-void flashLed(unsigned long ms = 100) {
-  toggleLed();
-  delay(ms); // at least light for some time
-  toggleLed();
-}
+  void turnLedOff() {
+    digitalWrite(LED_BUILTIN, LOW);
+    ledOn = false;
+  }
+  void toggleLed() {
+    if (ledOn) {
+      turnLedOff();
+    } else {
+      turnLedOn();
+    }
+  }
+  void flashLed(unsigned long ms = 100) {
+    toggleLed();
+    delay(ms); // at least light for some time
+    toggleLed();
+  }
 
-static std::vector<BLEAdvertisedDevice> devicesMatched = {};
-static std::map<std::string, VictorBleClient*> clients = {};
-// static BLEUUID advertisingServiceUUID("0000af00-0000-1000-8000-00805f9b34fb");
+  static std::vector<BLEAdvertisedDevice> devicesMatched = {};
+  static std::map<std::string, VictorBleClient*> clients = {};
+  // static BLEUUID advertisingServiceUUID("0000af00-0000-1000-8000-00805f9b34fb");
 
-IntervalOverAuto* scanInterval;
-IntervalOverAuto* cleanInterval;
+  IntervalOverAuto* scanInterval;
+  IntervalOverAuto* cleanInterval;
 
-class AdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
-  void onResult(BLEAdvertisedDevice advertisedDevice) {
-    Serial.printf("Scan [%s]", advertisedDevice.toString().c_str()); Serial.println();
-    if (
-      advertisedDevice.haveServiceUUID() &&
-      advertisedDevice.getManufacturerData() == RS_PROTOCOL_MANUFACTURER_DATA
-    ) {
-      const auto address = advertisedDevice.getAddress().toString();
-      if (clients.count(address) == 0) {
-        clients[address] = nullptr;
-        devicesMatched.push_back(advertisedDevice);
-        Serial.printf(">> match [%s]", address.c_str()); Serial.println();
+  class AdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
+    void onResult(BLEAdvertisedDevice advertisedDevice) {
+      Serial.printf("Scan [%s]", advertisedDevice.toString().c_str()); Serial.println();
+      if (
+        advertisedDevice.haveServiceUUID() &&
+        advertisedDevice.getManufacturerData() == RS_PROTOCOL_MANUFACTURER_DATA
+      ) {
+        const auto address = advertisedDevice.getAddress().toString();
+        if (clients.count(address) == 0) {
+          clients[address] = nullptr;
+          devicesMatched.push_back(advertisedDevice);
+          Serial.printf(">> match [%s]", address.c_str()); Serial.println();
+        }
+      }
+    }
+  };
+
+  static BLEScan* scan = nullptr;
+
+  void startScan() {
+    Serial.println("Start scanning...");
+    if (scan == nullptr) {
+      scan = BLEDevice::getScan();
+      scan->setAdvertisedDeviceCallbacks(new AdvertisedDeviceCallbacks());
+      // scan->setInterval(1349);
+      // scan->setWindow(449);
+      scan->setActiveScan(true);
+    } else {
+      scan->clearResults();
+    }
+    scan->start(5, true); // scan for 5s (server broadcast every 2s)
+    Serial.println("End scanning...");
+  }
+
+  void onConnectivityChange(VictorBleClient* client, bool connected) {
+    auto serverAddress = client->serverDevice->getAddress().toString().c_str();
+    Serial.printf("[%s] %s", serverAddress, connected ? "connected" : "disconnected"); Serial.println();
+  }
+
+  void onServerNotify(VictorBleClient* client, ServerCommand* notification) {
+    auto serverAddress = client->serverDevice->getAddress().toString().c_str();
+    auto battery = ((uint16_t)(notification->data1 << 8)) | notification->data2;
+    auto ota    = client->stateOTA()    ? "ON" : "OFF";
+    auto input  = client->stateInput()  ? "ON" : "OFF";
+    auto output = client->stateOutput() ? "ON" : "OFF";
+    Serial.printf("[%s] BTY:%04d", serverAddress, battery); Serial.println();
+    Serial.printf("[%s] OTA:%s", serverAddress, ota); Serial.println();
+    Serial.printf("[%s] INPUT:%s", serverAddress, input); Serial.println();
+    Serial.printf("[%s] OUTPUT:%s", serverAddress, output); Serial.println();
+    if (notification->command == RS_SERVER_COMMAND_NOTIFY_STATES) {
+      if (client->stateInput()) {
+        turnLedOn();
+      } else {
+        turnLedOff();
       }
     }
   }
-};
 
-static BLEScan* scan = nullptr;
+  static String message = "";
 
-void startScan() {
-  Serial.println("Start scanning...");
-  if (scan == nullptr) {
-    scan = BLEDevice::getScan();
-    scan->setAdvertisedDeviceCallbacks(new AdvertisedDeviceCallbacks());
-    // scan->setInterval(1349);
-    // scan->setWindow(449);
-    scan->setActiveScan(true);
-  } else {
-    scan->clearResults();
-  }
-  scan->start(5, true); // scan for 5s (server broadcast every 2s)
-  Serial.println("End scanning...");
-}
+} // namespace
 
 void setup() {
   Serial.begin(115200);
@@ -88,32 +118,6 @@ void setup() {
   Serial.println("setup complete");
   turnLedOff();
 }
-
-void onConnectivityChange(VictorBleClient* client, bool connected) {
-  auto serverAddress = client->serverDevice->getAddress().toString().c_str();
-  Serial.printf("[%s] %s", serverAddress, connected ? "connected" : "disconnected"); Serial.println();
-}
-
-void onServerNotify(VictorBleClient* client, ServerCommand* notification) {
-  auto serverAddress = client->serverDevice->getAddress().toString().c_str();
-  auto battery = ((uint16_t)(notification->data1 << 8)) | notification->data2;
-  auto ota    = client->stateOTA()    ? "ON" : "OFF";
-  auto input  = client->stateInput()  ? "ON" : "OFF";
-  auto output = client->stateOutput() ? "ON" : "OFF";
-  Serial.printf("[%s] BTY:%04d", serverAddress, battery); Serial.println();
-  Serial.printf("[%s] OTA:%s", serverAddress, ota); Serial.println();
-  Serial.printf("[%s] INPUT:%s", serverAddress, input); Serial.println();
-  Serial.printf("[%s] OUTPUT:%s", serverAddress, output); Serial.println();
-  if (notification->command == RS_SERVER_COMMAND_NOTIFY_STATES) {
-    if (client->stateInput()) {
-      turnLedOn();
-    } else {
-      turnLedOff();
-    }
-  }
-}
-
-static String message = "";
 
 void loop() {
   const auto now = millis();

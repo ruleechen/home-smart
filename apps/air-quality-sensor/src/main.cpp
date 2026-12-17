@@ -36,179 +36,185 @@ extern "C" homekit_characteristic_t airQualityActiveState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool isIdentified = false;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
 
-ActionButtonInterrupt* button = nullptr;
-IntervalOverAuto* htReportInt = nullptr;
-IntervalOverAuto* aqReportInt = nullptr;
-HTSensor* ht = nullptr;
-AQSensor* aq = nullptr;
-
-// format: uint8; HAP section 9.9; 0 = Unknown, 1 = Excellent, 2 = Good, 3 = Fair, 4 = Inferior, 5 = Poor
-enum AirQuality {
-  AIR_QUALITY_UNKNOWN   = 0,
-  AIR_QUALITY_EXCELLENT = 1,
-  AIR_QUALITY_GOOD      = 2,
-  AIR_QUALITY_FAIR      = 3,
-  AIR_QUALITY_INFERIOR  = 4,
-  AIR_QUALITY_POOR      = 5,
-};
-
-String toAirQualityName(const uint8_t state) {
-  return (
-    state == AIR_QUALITY_EXCELLENT ? F("Excellent") :
-    state == AIR_QUALITY_GOOD      ? F("Good") :
-    state == AIR_QUALITY_FAIR      ? F("Fair") :
-    state == AIR_QUALITY_INFERIOR  ? F("Inferior") :
-    state == AIR_QUALITY_POOR      ? F("Poor") : F("Unknown")
-  );
-}
-
-AirQuality toAirQuality(const float value) {
-  // 0 ~ 49
-  if (value <= 49) {
-    return AIR_QUALITY_EXCELLENT;
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-  // 50 ~ 99
-  if (value <= 99) {
-    return AIR_QUALITY_GOOD;
-  }
-  // 100 ~ 299
-  if (value <= 299) {
-    return AIR_QUALITY_FAIR;
-  }
-  // 300 ~ 599
-  if (value <= 599) {
-    return AIR_QUALITY_INFERIOR;
-  }
-  // 600 ~ 1000
-  return AIR_QUALITY_POOR;
-}
 
-// format: uint8; HAP section 9.15; 0 = Carbon Dioxide levels are normal, 1 = Carbon Dioxide levels are abnormal
-enum CarbonDioxideDetected {
-  CARBON_DIOXIDE_NORMAL   = 0,
-  CARBON_DIOXIDE_ABNORMAL = 1,
-};
+  ActionButtonInterrupt* button = nullptr;
+  IntervalOverAuto* htReportInt = nullptr;
+  IntervalOverAuto* aqReportInt = nullptr;
+  HTSensor* ht = nullptr;
+  AQSensor* aq = nullptr;
 
-String toCarbonDioxideName(const uint8_t state) {
-  return state == CARBON_DIOXIDE_NORMAL ? F("Normal") : F("Abnormal");
-}
+  // format: uint8; HAP section 9.9; 0 = Unknown, 1 = Excellent, 2 = Good, 3 = Fair, 4 = Inferior, 5 = Poor
+  enum AirQuality {
+    AIR_QUALITY_UNKNOWN   = 0,
+    AIR_QUALITY_EXCELLENT = 1,
+    AIR_QUALITY_GOOD      = 2,
+    AIR_QUALITY_FAIR      = 3,
+    AIR_QUALITY_INFERIOR  = 4,
+    AIR_QUALITY_POOR      = 5,
+  };
 
-CarbonDioxideDetected toCarbonDioxide(const float value) {
-  return value <= 599 ? CARBON_DIOXIDE_NORMAL : CARBON_DIOXIDE_ABNORMAL;
-}
-
-float fixFloat(const float value, const float min, const float max, const int8_t decimals = 2) {
-  const auto fixed = std::max<float>(min, std::min<float>(max, value));
-  const auto multiplier = std::pow(10, decimals);
-  const auto fixedInt = (int)(fixed * multiplier);
-  return ((float)fixedInt) / multiplier;
-}
-
-void measureHT(const HTConfig* config, const bool connective, const unsigned long now) {
-  const auto state = ht->measure();
-  if (state == MEASURE_SKIPPED) { return; }
-  const auto notify = connective && htReportInt != nullptr && htReportInt->isOver(now);
-  const auto htOk = state == MEASURE_SUCCESS;
-  temperatureActiveState.value.bool_value = htOk;
-  if (notify) {
-    homekit_characteristic_notify(&temperatureActiveState, temperatureActiveState.value);
+  String toAirQualityName(const uint8_t state) {
+    return (
+      state == AIR_QUALITY_EXCELLENT ? F("Excellent") :
+      state == AIR_QUALITY_GOOD      ? F("Good") :
+      state == AIR_QUALITY_FAIR      ? F("Fair") :
+      state == AIR_QUALITY_INFERIOR  ? F("Inferior") :
+      state == AIR_QUALITY_POOR      ? F("Poor") : F("Unknown")
+    );
   }
-  humidityActiveState.value.bool_value = htOk;
-  if (notify) {
-    homekit_characteristic_notify(&humidityActiveState, humidityActiveState.value);
+
+  AirQuality toAirQuality(const float value) {
+    // 0 ~ 49
+    if (value <= 49) {
+      return AIR_QUALITY_EXCELLENT;
+    }
+    // 50 ~ 99
+    if (value <= 99) {
+      return AIR_QUALITY_GOOD;
+    }
+    // 100 ~ 299
+    if (value <= 299) {
+      return AIR_QUALITY_FAIR;
+    }
+    // 300 ~ 599
+    if (value <= 599) {
+      return AIR_QUALITY_INFERIOR;
+    }
+    // 600 ~ 1000
+    return AIR_QUALITY_POOR;
   }
-  if (htOk) {
-    auto temperature = ht->getTemperature();
-    if (!isnan(temperature)) {
-      temperature += config->temperatureRevise;
-      const auto temperatureFixed = fixFloat(temperature, 0, 100); // 0~100
-      temperatureState.value.float_value = temperatureFixed;
-      if (notify) {
-        homekit_characteristic_notify(&temperatureState, temperatureState.value);
+
+  // format: uint8; HAP section 9.15; 0 = Carbon Dioxide levels are normal, 1 = Carbon Dioxide levels are abnormal
+  enum CarbonDioxideDetected {
+    CARBON_DIOXIDE_NORMAL   = 0,
+    CARBON_DIOXIDE_ABNORMAL = 1,
+  };
+
+  String toCarbonDioxideName(const uint8_t state) {
+    return state == CARBON_DIOXIDE_NORMAL ? F("Normal") : F("Abnormal");
+  }
+
+  CarbonDioxideDetected toCarbonDioxide(const float value) {
+    return value <= 599 ? CARBON_DIOXIDE_NORMAL : CARBON_DIOXIDE_ABNORMAL;
+  }
+
+  float fixFloat(const float value, const float min, const float max, const int8_t decimals = 2) {
+    const auto fixed = std::max<float>(min, std::min<float>(max, value));
+    const auto multiplier = std::pow(10, decimals);
+    const auto fixedInt = (int)(fixed * multiplier);
+    return ((float)fixedInt) / multiplier;
+  }
+
+  void measureHT(const HTConfig* config, const bool connective, const unsigned long now) {
+    const auto state = ht->measure();
+    if (state == MEASURE_SKIPPED) { return; }
+    const auto notify = connective && htReportInt != nullptr && htReportInt->isOver(now);
+    const auto htOk = state == MEASURE_SUCCESS;
+    temperatureActiveState.value.bool_value = htOk;
+    if (notify) {
+      homekit_characteristic_notify(&temperatureActiveState, temperatureActiveState.value);
+    }
+    humidityActiveState.value.bool_value = htOk;
+    if (notify) {
+      homekit_characteristic_notify(&humidityActiveState, humidityActiveState.value);
+    }
+    if (htOk) {
+      auto temperature = ht->getTemperature();
+      if (!isnan(temperature)) {
+        temperature += config->temperatureRevise;
+        const auto temperatureFixed = fixFloat(temperature, 0, 100); // 0~100
+        temperatureState.value.float_value = temperatureFixed;
+        if (notify) {
+          homekit_characteristic_notify(&temperatureState, temperatureState.value);
+        }
+      }
+      auto humidity = ht->getHumidity();
+      if (!isnan(humidity)) {
+        humidity += config->humidityRevise;
+        const auto humidityFixed = fixFloat(humidity, 0, 100); // 0~100
+        humidityState.value.float_value = humidityFixed;
+        if (notify) {
+          homekit_characteristic_notify(&humidityState, humidityState.value);
+        }
+      }
+      console.log()
+        .bracket(F("ht"))
+        .section(F("h"), String(humidity))
+        .section(F("t"), String(temperature))
+        .section(F("notify"), VictorHelpers::toYesNoName(notify));
+      // write to AQ
+      if (aq != nullptr) {
+        aq->setRelHumidity(humidity, temperature);
       }
     }
-    auto humidity = ht->getHumidity();
-    if (!isnan(humidity)) {
-      humidity += config->humidityRevise;
-      const auto humidityFixed = fixFloat(humidity, 0, 100); // 0~100
-      humidityState.value.float_value = humidityFixed;
-      if (notify) {
-        homekit_characteristic_notify(&humidityState, humidityState.value);
-      }
-    }
-    console.log()
-      .bracket(F("ht"))
-      .section(F("h"), String(humidity))
-      .section(F("t"), String(temperature))
-      .section(F("notify"), VictorHelpers::toYesNoName(notify));
-    // write to AQ
-    if (aq != nullptr) {
-      aq->setRelHumidity(humidity, temperature);
-    }
   }
-}
 
-void measureAQ(const AQConfig* config, const bool connective, const unsigned long now) {
-  const auto state = aq->measure();
-  if (state == MEASURE_SKIPPED) { return; }
-  const auto notify = connective && aqReportInt != nullptr && aqReportInt->isOver(now);
-  const auto aqOk = state == MEASURE_SUCCESS;
-  airQualityActiveState.value.bool_value = aqOk;
-  if (notify) {
-    homekit_characteristic_notify(&airQualityActiveState, airQualityActiveState.value);
-  }
-  carbonDioxideActiveState.value.bool_value = aqOk;
-  if (notify) {
-    homekit_characteristic_notify(&carbonDioxideActiveState, carbonDioxideActiveState.value);
-  }
-  if (aqOk) {
-    auto co2 = aq->getCO2();
-    if (!isnan(co2)) {
-      co2 += config->co2Revise;
-      const auto co2Fixed = fixFloat(co2, 0, 100000); // 0~100000
-      carbonDioxideLevelState.value.float_value = co2Fixed;
-      if (notify) {
-        homekit_characteristic_notify(&carbonDioxideLevelState, carbonDioxideLevelState.value);
-      }
-      const auto co2Enum = toCarbonDioxide(co2Fixed);
-      carbonDioxideState.value.uint8_value = co2Enum;
-      if (notify) {
-        homekit_characteristic_notify(&carbonDioxideState, carbonDioxideState.value);
-      }
+  void measureAQ(const AQConfig* config, const bool connective, const unsigned long now) {
+    const auto state = aq->measure();
+    if (state == MEASURE_SKIPPED) { return; }
+    const auto notify = connective && aqReportInt != nullptr && aqReportInt->isOver(now);
+    const auto aqOk = state == MEASURE_SUCCESS;
+    airQualityActiveState.value.bool_value = aqOk;
+    if (notify) {
+      homekit_characteristic_notify(&airQualityActiveState, airQualityActiveState.value);
     }
-    auto tvoc = aq->getTVOC();
-    if (!isnan(tvoc)) {
-      tvoc += config->tvocRevise;
-      const auto tvocFixed = fixFloat(tvoc, 0, 1000); // 0~1000
-      vocDensityState.value.float_value = tvocFixed;
-      if (notify) {
-        homekit_characteristic_notify(&vocDensityState, vocDensityState.value);
-      }
-      const auto qualityEnum = toAirQuality(tvocFixed);
-      airQualityState.value.uint8_value = qualityEnum;
-      if (notify) {
-        homekit_characteristic_notify(&airQualityState, airQualityState.value);
-      }
+    carbonDioxideActiveState.value.bool_value = aqOk;
+    if (notify) {
+      homekit_characteristic_notify(&carbonDioxideActiveState, carbonDioxideActiveState.value);
     }
-    console.log()
-      .bracket(F("aq"))
-      .section(F("co2"), String(co2))
-      .section(F("tvoc"), String(tvoc))
-      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+    if (aqOk) {
+      auto co2 = aq->getCO2();
+      if (!isnan(co2)) {
+        co2 += config->co2Revise;
+        const auto co2Fixed = fixFloat(co2, 0, 100000); // 0~100000
+        carbonDioxideLevelState.value.float_value = co2Fixed;
+        if (notify) {
+          homekit_characteristic_notify(&carbonDioxideLevelState, carbonDioxideLevelState.value);
+        }
+        const auto co2Enum = toCarbonDioxide(co2Fixed);
+        carbonDioxideState.value.uint8_value = co2Enum;
+        if (notify) {
+          homekit_characteristic_notify(&carbonDioxideState, carbonDioxideState.value);
+        }
+      }
+      auto tvoc = aq->getTVOC();
+      if (!isnan(tvoc)) {
+        tvoc += config->tvocRevise;
+        const auto tvocFixed = fixFloat(tvoc, 0, 1000); // 0~1000
+        vocDensityState.value.float_value = tvocFixed;
+        if (notify) {
+          homekit_characteristic_notify(&vocDensityState, vocDensityState.value);
+        }
+        const auto qualityEnum = toAirQuality(tvocFixed);
+        airQualityState.value.uint8_value = qualityEnum;
+        if (notify) {
+          homekit_characteristic_notify(&airQualityState, airQualityState.value);
+        }
+      }
+      console.log()
+        .bracket(F("aq"))
+        .section(F("co2"), String(co2))
+        .section(F("tvoc"), String(tvoc))
+        .section(F("notify"), VictorHelpers::toYesNoName(notify));
+    }
   }
-}
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();

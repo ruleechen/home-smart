@@ -16,68 +16,74 @@ extern "C" homekit_characteristic_t activeState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
 
-DigitalSensor* sensor = nullptr;
-
-// format: uint8; HAP section 9.50; 0 = Leak is not detected, 1 = Leak is detected
-enum LeakDetected {
-  LEAK_NOT_DETECTED = 0,
-  LEAK_DETECTED     = 1,
-};
-
-LeakDetected boolToLeak(const bool value) {
-  return value ? LEAK_DETECTED : LEAK_NOT_DETECTED;
-}
-
-String toLeakName(const uint8_t state) {
-  return (
-    state == LEAK_NOT_DETECTED ? F("Not Detected") :
-    state == LEAK_DETECTED     ? F("Detected") : F("Unknown")
-  );
-}
-
-void setLeakState(const LeakDetected leak, const bool notify) {
-  leakState.value.uint8_value = leak;
-  if (notify) {
-    homekit_characteristic_notify(&leakState, leakState.value);
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-  console.log()
-    .section(F("leak"), toLeakName(leak))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-void setLevelState(const int analog, const bool notify) {
-  const auto percentage = map(analog, 0, 1023, 0, 100);
-  levelState.value.int_value = percentage;
-  if (notify) {
-    homekit_characteristic_notify(&levelState, levelState.value);
-  }
-  console.log()
-    .section(F("percentage"), String(percentage))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
+  DigitalSensor* sensor = nullptr;
 
-void setActiveState(const bool value, const bool notify) {
-  activeState.value.bool_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&activeState, activeState.value);
+  // format: uint8; HAP section 9.50; 0 = Leak is not detected, 1 = Leak is detected
+  enum LeakDetected {
+    LEAK_NOT_DETECTED = 0,
+    LEAK_DETECTED     = 1,
+  };
+
+  LeakDetected boolToLeak(const bool value) {
+    return value ? LEAK_DETECTED : LEAK_NOT_DETECTED;
   }
-  console.log()
-    .section(F("active"), VictorHelpers::toYesNoName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
+
+  String toLeakName(const uint8_t state) {
+    return (
+      state == LEAK_NOT_DETECTED ? F("Not Detected") :
+      state == LEAK_DETECTED     ? F("Detected") : F("Unknown")
+    );
+  }
+
+  void setLeakState(const LeakDetected leak, const bool notify) {
+    leakState.value.uint8_value = leak;
+    if (notify) {
+      homekit_characteristic_notify(&leakState, leakState.value);
+    }
+    console.log()
+      .section(F("leak"), toLeakName(leak))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+  void setLevelState(const int analog, const bool notify) {
+    const auto percentage = map(analog, 0, 1023, 0, 100);
+    levelState.value.int_value = percentage;
+    if (notify) {
+      homekit_characteristic_notify(&levelState, levelState.value);
+    }
+    console.log()
+      .section(F("percentage"), String(percentage))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+  void setActiveState(const bool value, const bool notify) {
+    activeState.value.bool_value = value;
+    if (notify) {
+      homekit_characteristic_notify(&activeState, activeState.value);
+    }
+    console.log()
+      .section(F("active"), VictorHelpers::toYesNoName(value))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();

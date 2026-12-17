@@ -20,218 +20,224 @@ extern "C" homekit_characteristic_t valveTypeState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
-String lastActName;
-unsigned long lastActMillis = 0;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
+  String lastActName;
+  unsigned long lastActMillis = 0;
 
-ActionButtonInterrupt* button = nullptr;
-DigitalStateStorage* storage = nullptr;
-
-DigitalSensor* inUseSensor = nullptr;
-DigitalSensor* notInUseSensor = nullptr;
-DigitalSensor* obstructionSensor = nullptr;
-
-DigitalOutput* motorLine1 = nullptr;
-DigitalOutput* motorLine2 = nullptr;
-DigitalOutput* playAlarm = nullptr;
-
-void motorForward() {
-  if (motorLine1 != nullptr) { motorLine1->setValue(true); }
-  if (motorLine2 != nullptr) { motorLine2->setValue(false); }
-  if (playAlarm != nullptr) { playAlarm->setValue(false); }
-}
-
-void motorBackward() {
-  if (motorLine1 != nullptr) { motorLine1->setValue(false); }
-  if (motorLine2 != nullptr) { motorLine2->setValue(true); }
-  if (playAlarm != nullptr) { playAlarm->setValue(false); }
-}
-
-void motorIdle() {
-  if (motorLine1 != nullptr) { motorLine1->setValue(false); }
-  if (motorLine2 != nullptr) { motorLine2->setValue(false); }
-  if (playAlarm != nullptr) { playAlarm->setValue(false); }
-}
-
-void motorBrake() {
-  if (motorLine1 != nullptr) { motorLine1->setValue(true); }
-  if (motorLine2 != nullptr) { motorLine2->setValue(true); }
-  if (playAlarm != nullptr) { playAlarm->setValue(true); }
-}
-
-// format: uint8; HAP section 9.3; 0 = Inactive, 1 = Active
-enum Active {
-  INACTIVE = 0,
-  ACTIVE   = 1,
-};
-
-// format: uint8; HAP section 9.48; 0 = Not in use, 1 = In use
-enum InUse {
-  NOT_IN_USE = 0,
-  IN_USE     = 1,
-};
-
-// format: uint8; HAP section 9.124; 0 = Generic valve, 1 = Irrigation, 2 = Shower head, 3 = Water faucet
-enum ValveType {
-  GENERIC_VALVE = 0,
-  IRRIGATION    = 1,
-  SHOWER_HEAD   = 2,
-  WATER_FAUCET  = 3,
-};
-
-Active uint8ToActive(const uint8_t value) {
-  return (value == 1) ? ACTIVE : INACTIVE;
-}
-
-Active boolToActive(const bool value) {
-  return value ? ACTIVE : INACTIVE;
-}
-
-bool activeToBool(const Active value) {
-  return (value == ACTIVE) ? true : false;
-}
-
-InUse boolToInUse(const bool value) {
-  return value ? IN_USE : NOT_IN_USE;
-}
-
-String toActiveName(const Active active) {
-  return (
-    active == INACTIVE ? F("Inactive") :
-    active == ACTIVE   ? F("Active") : F("Unknown")
-  );
-}
-
-String toActiveName(const uint8_t value) {
-  const auto active = uint8ToActive(value);
-  return toActiveName(active);
-}
-
-String toInUseName(const uint8_t state) {
-  return (
-    state == NOT_IN_USE ? F("Not in use") :
-    state == IN_USE     ? F("In use") : F("Unknown")
-  );
-}
-
-String toValveTypeName(const uint8_t state) {
-  return (
-    state == GENERIC_VALVE ? F("Generic valve") :
-    state == IRRIGATION    ? F("Irrigation") :
-    state == SHOWER_HEAD   ? F("Shower head") :
-    state == WATER_FAUCET  ? F("Water faucet") : F("Unknown")
-  );
-}
-
-void setValveTypeState(const String actName, const ValveType value, const bool notify) {
-  lastActName = actName;
-  lastActMillis = millis();
-  valveTypeState.value.uint8_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&valveTypeState, valveTypeState.value);
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-  console.log()
-    .section(F("act"), actName)
-    .section(F("state"), toValveTypeName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-void setInUseState(const String actName, const InUse value, const bool notify) {
-  lastActName = actName;
-  lastActMillis = millis();
-  inUseState.value.uint8_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&inUseState, inUseState.value);
+  ActionButtonInterrupt* button = nullptr;
+  DigitalStateStorage* storage = nullptr;
+
+  DigitalSensor* inUseSensor = nullptr;
+  DigitalSensor* notInUseSensor = nullptr;
+  DigitalSensor* obstructionSensor = nullptr;
+
+  DigitalOutput* motorLine1 = nullptr;
+  DigitalOutput* motorLine2 = nullptr;
+  DigitalOutput* playAlarm = nullptr;
+
+  void motorForward() {
+    if (motorLine1 != nullptr) { motorLine1->setValue(true); }
+    if (motorLine2 != nullptr) { motorLine2->setValue(false); }
+    if (playAlarm != nullptr) { playAlarm->setValue(false); }
   }
-  console.log()
-    .section(F("act"), actName)
-    .section(F("state"), toInUseName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-void saveActiveState(const Active value) {
-  auto state = storage->load();
-  if (state != nullptr && state->save) {
-    const auto boolValue = activeToBool(value);
-    if (*state->currentValue != boolValue) {
-      delete state->currentValue;
-      state->currentValue = new bool(boolValue);
-      storage->save(state);
+  void motorBackward() {
+    if (motorLine1 != nullptr) { motorLine1->setValue(false); }
+    if (motorLine2 != nullptr) { motorLine2->setValue(true); }
+    if (playAlarm != nullptr) { playAlarm->setValue(false); }
+  }
+
+  void motorIdle() {
+    if (motorLine1 != nullptr) { motorLine1->setValue(false); }
+    if (motorLine2 != nullptr) { motorLine2->setValue(false); }
+    if (playAlarm != nullptr) { playAlarm->setValue(false); }
+  }
+
+  void motorBrake() {
+    if (motorLine1 != nullptr) { motorLine1->setValue(true); }
+    if (motorLine2 != nullptr) { motorLine2->setValue(true); }
+    if (playAlarm != nullptr) { playAlarm->setValue(true); }
+  }
+
+  // format: uint8; HAP section 9.3; 0 = Inactive, 1 = Active
+  enum Active {
+    INACTIVE = 0,
+    ACTIVE   = 1,
+  };
+
+  // format: uint8; HAP section 9.48; 0 = Not in use, 1 = In use
+  enum InUse {
+    NOT_IN_USE = 0,
+    IN_USE     = 1,
+  };
+
+  // format: uint8; HAP section 9.124; 0 = Generic valve, 1 = Irrigation, 2 = Shower head, 3 = Water faucet
+  enum ValveType {
+    GENERIC_VALVE = 0,
+    IRRIGATION    = 1,
+    SHOWER_HEAD   = 2,
+    WATER_FAUCET  = 3,
+  };
+
+  Active uint8ToActive(const uint8_t value) {
+    return (value == 1) ? ACTIVE : INACTIVE;
+  }
+
+  Active boolToActive(const bool value) {
+    return value ? ACTIVE : INACTIVE;
+  }
+
+  bool activeToBool(const Active value) {
+    return (value == ACTIVE) ? true : false;
+  }
+
+  InUse boolToInUse(const bool value) {
+    return value ? IN_USE : NOT_IN_USE;
+  }
+
+  String toActiveName(const Active active) {
+    return (
+      active == INACTIVE ? F("Inactive") :
+      active == ACTIVE   ? F("Active") : F("Unknown")
+    );
+  }
+
+  String toActiveName(const uint8_t value) {
+    const auto active = uint8ToActive(value);
+    return toActiveName(active);
+  }
+
+  String toInUseName(const uint8_t state) {
+    return (
+      state == NOT_IN_USE ? F("Not in use") :
+      state == IN_USE     ? F("In use") : F("Unknown")
+    );
+  }
+
+  String toValveTypeName(const uint8_t state) {
+    return (
+      state == GENERIC_VALVE ? F("Generic valve") :
+      state == IRRIGATION    ? F("Irrigation") :
+      state == SHOWER_HEAD   ? F("Shower head") :
+      state == WATER_FAUCET  ? F("Water faucet") : F("Unknown")
+    );
+  }
+
+  void setValveTypeState(const String actName, const ValveType value, const bool notify) {
+    lastActName = actName;
+    lastActMillis = millis();
+    valveTypeState.value.uint8_value = value;
+    if (notify) {
+      homekit_characteristic_notify(&valveTypeState, valveTypeState.value);
     }
+    console.log()
+      .section(F("act"), actName)
+      .section(F("state"), toValveTypeName(value))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
   }
-}
 
-void setActiveState(const String actName, const Active value, const bool notify) {
-  lastActName = actName;
-  lastActMillis = millis();
-  activeState.value.uint8_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&activeState, activeState.value);
-  }
-  saveActiveState(value);
-  console.log()
-    .section(F("act"), actName)
-    .section(F("state"), toActiveName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
-
-void setInUse(const String actName, const InUse inUse, const bool notify) {
-  // set active state first
-  const auto active = uint8ToActive(activeState.value.uint8_value);
-  if (inUse == IN_USE && active == INACTIVE) {
-    setActiveState(actName, ACTIVE, notify);
-  } else if (inUse == NOT_IN_USE && active == ACTIVE) {
-    setActiveState(actName, INACTIVE, notify);
-  }
-  // then set in-use state
-  setInUseState(actName, inUse, notify);
-}
-
-void setActive(const String actName, const Active active, const bool notify) {
-  // set active state first
-  setActiveState(actName, active, notify);
-  // then set in-use state
-  if (active == ACTIVE) {
-    const auto hasInUseSensor = (inUseSensor != nullptr && inUseSensor->isAvailable());
-    if (!hasInUseSensor || inUseSensor->readState() == false) {
-      if (hasInUseSensor) {
-        builtinLed.twinkle();
-      }
-      motorBackward();
-      if (!hasInUseSensor) {
-        setInUseState(actName, IN_USE, notify);
-      }
+  void setInUseState(const String actName, const InUse value, const bool notify) {
+    lastActName = actName;
+    lastActMillis = millis();
+    inUseState.value.uint8_value = value;
+    if (notify) {
+      homekit_characteristic_notify(&inUseState, inUseState.value);
     }
-  } else if (active == INACTIVE) {
-    const auto hasNotInUseSensor = (notInUseSensor != nullptr && notInUseSensor->isAvailable());
-    if (!hasNotInUseSensor || notInUseSensor->readState() == false) {
-      if (hasNotInUseSensor) {
-        builtinLed.twinkle();
-      }
-      motorForward();
-      if (!hasNotInUseSensor) {
-        setInUseState(actName, NOT_IN_USE, notify);
+    console.log()
+      .section(F("act"), actName)
+      .section(F("state"), toInUseName(value))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+  void saveActiveState(const Active value) {
+    auto state = storage->load();
+    if (state != nullptr && state->save) {
+      const auto boolValue = activeToBool(value);
+      if (*state->currentValue != boolValue) {
+        delete state->currentValue;
+        state->currentValue = new bool(boolValue);
+        storage->save(state);
       }
     }
   }
-}
 
-void toggleActive(const String actName, const bool notify) {
-  const auto active = uint8ToActive(activeState.value.uint8_value);
-  const auto newValue = (active == ACTIVE) ? INACTIVE : ACTIVE;
-  setActive(actName, newValue, notify);
-}
+  void setActiveState(const String actName, const Active value, const bool notify) {
+    lastActName = actName;
+    lastActMillis = millis();
+    activeState.value.uint8_value = value;
+    if (notify) {
+      homekit_characteristic_notify(&activeState, activeState.value);
+    }
+    saveActiveState(value);
+    console.log()
+      .section(F("act"), actName)
+      .section(F("state"), toActiveName(value))
+      .section(F("notify"), VictorHelpers::toYesNoName(notify));
+  }
+
+  void setInUse(const String actName, const InUse inUse, const bool notify) {
+    // set active state first
+    const auto active = uint8ToActive(activeState.value.uint8_value);
+    if (inUse == IN_USE && active == INACTIVE) {
+      setActiveState(actName, ACTIVE, notify);
+    } else if (inUse == NOT_IN_USE && active == ACTIVE) {
+      setActiveState(actName, INACTIVE, notify);
+    }
+    // then set in-use state
+    setInUseState(actName, inUse, notify);
+  }
+
+  void setActive(const String actName, const Active active, const bool notify) {
+    // set active state first
+    setActiveState(actName, active, notify);
+    // then set in-use state
+    if (active == ACTIVE) {
+      const auto hasInUseSensor = (inUseSensor != nullptr && inUseSensor->isAvailable());
+      if (!hasInUseSensor || inUseSensor->readState() == false) {
+        if (hasInUseSensor) {
+          builtinLed.twinkle();
+        }
+        motorBackward();
+        if (!hasInUseSensor) {
+          setInUseState(actName, IN_USE, notify);
+        }
+      }
+    } else if (active == INACTIVE) {
+      const auto hasNotInUseSensor = (notInUseSensor != nullptr && notInUseSensor->isAvailable());
+      if (!hasNotInUseSensor || notInUseSensor->readState() == false) {
+        if (hasNotInUseSensor) {
+          builtinLed.twinkle();
+        }
+        motorForward();
+        if (!hasNotInUseSensor) {
+          setInUseState(actName, NOT_IN_USE, notify);
+        }
+      }
+    }
+  }
+
+  void toggleActive(const String actName, const bool notify) {
+    const auto active = uint8ToActive(activeState.value.uint8_value);
+    const auto newValue = (active == ACTIVE) ? INACTIVE : ACTIVE;
+    setActive(actName, newValue, notify);
+  }
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();

@@ -22,56 +22,62 @@ extern "C" homekit_characteristic_t onState;
 extern "C" homekit_characteristic_t accessoryNameInfo;
 extern "C" homekit_characteristic_t accessorySerialNumber;
 extern "C" homekit_server_config_t serverConfig;
-extern "C" void onAccessoryIdentify(void (*callback)(const homekit_value_t value));
+extern "C" void onAccessoryIdentify(
+  void (*callback)(const homekit_value_t value)
+);
 
-AppMain* appMain = nullptr;
-String hostName;
-String serialNumber;
-bool connective = false;
-bool isIdentified = false;
-String lastActName;
-unsigned long lastActMillis = 0;
+namespace {
 
-void identify(const homekit_value_t value) {
-  isIdentified = !isIdentified;
-  builtinLed.toggle();
-}
+  AppMain* appMain = nullptr;
+  String hostName;
+  String serialNumber;
+  bool connective = false;
+  String lastActName;
+  unsigned long lastActMillis = 0;
 
-TimesCounter times(1000);
-BinaryIO* binaryIO = nullptr;
-#if VICTOR_FEATURES_OUTLET_INUSE
-  DigitalSensor* outletInUse = nullptr;
-#endif
-
-void setOnState(const String actName, const bool value, const bool notify) {
-  lastActName = actName;
-  lastActMillis = millis();
-  ESP.wdtFeed();
-  builtinLed.flash();
-  onState.value.bool_value = value;
-  if (notify) {
-    homekit_characteristic_notify(&onState, onState.value);
+  bool isIdentified = false;
+  void identify(const homekit_value_t value) {
+    isIdentified = !isIdentified;
+    builtinLed.toggle();
   }
-  binaryIO->setOutputState(value);
-  console.log()
-    .section(F("state"), VictorHelpers::toOnOffName(value))
-    .section(F("notify"), VictorHelpers::toYesNoName(notify));
-}
 
-#if VICTOR_FEATURES_OUTLET_INUSE
-  void setInUseState(const String actName, const bool value, const bool notify) {
+  TimesCounter times(1000);
+  BinaryIO* binaryIO = nullptr;
+  #if VICTOR_FEATURES_OUTLET_INUSE
+    DigitalSensor* outletInUse = nullptr;
+  #endif
+
+  void setOnState(const String actName, const bool value, const bool notify) {
     lastActName = actName;
     lastActMillis = millis();
+    ESP.wdtFeed();
     builtinLed.flash();
-    inUseState.value.bool_value = value;
+    onState.value.bool_value = value;
     if (notify) {
-      homekit_characteristic_notify(&inUseState, inUseState.value);
+      homekit_characteristic_notify(&onState, onState.value);
     }
+    binaryIO->setOutputState(value);
     console.log()
-      .section(F("in use"), VictorHelpers::toYesNoName(value))
+      .section(F("state"), VictorHelpers::toOnOffName(value))
       .section(F("notify"), VictorHelpers::toYesNoName(notify));
   }
-#endif
+
+  #if VICTOR_FEATURES_OUTLET_INUSE
+    void setInUseState(const String actName, const bool value, const bool notify) {
+      lastActName = actName;
+      lastActMillis = millis();
+      builtinLed.flash();
+      inUseState.value.bool_value = value;
+      if (notify) {
+        homekit_characteristic_notify(&inUseState, inUseState.value);
+      }
+      console.log()
+        .section(F("in use"), VictorHelpers::toYesNoName(value))
+        .section(F("notify"), VictorHelpers::toYesNoName(notify));
+    }
+  #endif
+
+} // namespace
 
 void setup(void) {
   appMain = new AppMain();
