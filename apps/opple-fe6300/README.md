@@ -7,8 +7,8 @@ pio run -e opple-fe6300
 ```
 
 ### Upload
-遥控指令（`variant/.default/data/opple-fe6300.json`）在文件系统镜像里，不在固件里。
-首次烧录，或修改了指令文件后，需要先上传文件系统，再上传固件：
+遥控指令和按钮配置（`variant/.default/data/`）在文件系统镜像里，不在固件里。
+首次烧录，或修改了配置文件后，需要先上传文件系统，再上传固件：
 
 ```sh
 pio run -e opple-fe6300 -t uploadfs
@@ -16,6 +16,25 @@ pio run -e opple-fe6300 -t upload
 ```
 
 只上传固件时，串口会提示 `no commands loaded`，发送会返回 `unknown command`。
+
+### 按钮
+
+默认配置文件 `variant/.default/data/button.json` 使用 GPIO3（ESP-12F 的 U0RXD/RX），低电平有效：
+
+```json
+{"pin":[3,0],"enable":1}
+```
+
+`pin` 数组依次是 GPIO 编号和有效电平（`0` = LOW，`1` = HIGH）；`enable` 设为 `1` 启用按钮，设为 `0` 禁用。按钮输入默认使用内部上拉，因此将按钮接在 GPIO3 和 GND 之间即可。修改配置后运行 `pio run -e opple-fe6300 -t uploadfs` 上传文件系统镜像。
+
+按钮操作：
+
+- 短按：闪烁指示灯。
+- 快速双击：切换 AP。
+- 按住 5 到 10 秒后松开：重启设备。
+- 按住至少 10 秒后松开：清除 HomeKit 配对并重启设备。
+
+GPIO3 同时是串口接收脚；按住按钮时不要进行串口刷机。
 
 ### 遥控协议（由 `docs/saleae` 抓包得出）
 

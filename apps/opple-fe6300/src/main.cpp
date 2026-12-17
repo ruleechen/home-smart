@@ -6,6 +6,8 @@
 #include <Victor/WiFi/VictorWiFi.h>
 #include <Victor/Console/Console.h>
 #include <Victor/BuiltinLed/BuiltinLed.h>
+#include <Victor/Button/ActionButtonInterrupt.h>
+#include <Victor/Storage/PinStorage/PinStorage.h>
 #include <Victor/VictorHelpers.h>
 
 #include "./OppleFE6300/OppleFE6300.h"
@@ -36,6 +38,7 @@ extern "C" void onAccessoryIdentify(
 namespace {
 
   AppMain* appMain = nullptr;
+  ActionButtonInterrupt* button = nullptr;
   String hostName;
   String serialNumber;
 
@@ -368,6 +371,31 @@ void setup(void) {
   };
   arduino_homekit_setup(&serverConfig);
   onAccessoryIdentify(identify);
+
+  // button
+  const auto buttonJson = new PinStorage("/button.json");
+  const auto buttonPin = buttonJson->load();
+  delete buttonJson;
+  if (buttonPin != nullptr && buttonPin->enable) {
+    button = new ActionButtonInterrupt(buttonPin);
+    button->onAction = [](const ButtonAction action) {
+      console.log()
+        .bracket(F("button"))
+        .section(F("action"), String(action));
+      if (action == BUTTON_ACTION_PRESSED) {
+        builtinLed.flash();
+      } else if (action == BUTTON_ACTION_DOUBLE_PRESSED) {
+        builtinLed.flash(500);
+        const auto enable = victorWiFi.isLightSleepMode();
+        victorWiFi.enableAP(enable); // toggle enabling ap
+      } else if (action == BUTTON_ACTION_PRESSED_HOLD_L1) {
+        ESP.restart();
+      } else if (action == BUTTON_ACTION_PRESSED_HOLD_L2) {
+        homekit_server_reset();
+        ESP.restart();
+      }
+    };
+  }
 }
 
 void loop(void) {
@@ -375,4 +403,7 @@ void loop(void) {
   logReceived();
   logPendingTrace();
   appMain->loop(-1);
+  if (button != nullptr) {
+    button->loop();
+  }
 }
