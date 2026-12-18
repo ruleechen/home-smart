@@ -400,9 +400,12 @@ void setup(void) {
 
 void loop(void) {
   arduino_homekit_loop();
+  const auto server = arduino_homekit_get_running_server();
+  const auto isPaired = server != nullptr && server->paired;
+  const auto isLightSleep = victorWiFi.isLightSleepMode() && isPaired;
+  appMain->loop(isLightSleep);
   logReceived();
   logPendingTrace();
-  appMain->loop(-1);
   if (button != nullptr) {
     button->loop();
   }

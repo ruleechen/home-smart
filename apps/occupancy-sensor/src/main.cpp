@@ -127,7 +127,8 @@ void setup(void) {
 
 void loop(void) {
   arduino_homekit_loop();
-  const auto isPaired = arduino_homekit_get_running_server()->paired;
+  const auto server = arduino_homekit_get_running_server();
+  const auto isPaired = server != nullptr && server->paired;
   connective = victorWiFi.isConnective() && isPaired;
   const auto isLightSleep = victorWiFi.isLightSleepMode() && isPaired;
   appMain->loop(isLightSleep);
