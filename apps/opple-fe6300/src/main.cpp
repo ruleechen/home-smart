@@ -138,15 +138,7 @@ namespace {
   // the power key of the remote. Turning it on does nothing: the heater has
   // no way to resume a mode on its own.
   void setPower(const bool wantOn) {
-    if (wantOn) {
-      console.log()
-        .bracket(F("homekit"))
-        .section(F("power"))
-        .section(F("action"), F("on does nothing"));
-      // The state does not change; tell Home, so it shows the switch as it is.
-      homekit_characteristic_notify(&powerOnState, powerOnState.value);
-      return;
-    }
+    // always send power off command on all power toggle
     const String command(OppleFE6300Command::PowerOff);
     heater.apply(command);
     const auto result = radio.send(command);
@@ -154,7 +146,13 @@ namespace {
       .bracket(F("send"))
       .section(OppleFE6300Command::PowerOff)
       .section(F("result"), OppleFE6300::describe(result));
-    syncHomeKit();
+    // sync homekit state
+    if (wantOn) {
+      // The state does not change; tell Home, so it shows the switch as it is.
+      homekit_characteristic_notify(&powerOnState, powerOnState.value);
+    } else {
+      syncHomeKit();
+    }
   }
 
   void onPressed(const __FlashStringHelper* source, const String& command) {
