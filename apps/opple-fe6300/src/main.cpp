@@ -235,7 +235,7 @@ namespace {
     }
   }
 
-  void logReceived() {
+  void serviceRadioRx() {
     OppleFE6300::RxPacket packet;
     if (!radio.receive(packet)) {
       return;
@@ -393,13 +393,20 @@ void setup(void) {
 }
 
 void loop(void) {
+  // Read RF first so HomeKit, web handling and the idle delay cannot postpone a
+  // pending packet for another full iteration.
+  serviceRadioRx();
+  // HomeKit loop
   arduino_homekit_loop();
+  // App main loop
   const auto server = arduino_homekit_get_running_server();
   const auto isPaired = server != nullptr && server->paired;
   const auto isLightSleep = victorWiFi.isLightSleepMode() && isPaired;
   appMain->loop(isLightSleep);
-  logReceived();
+  // Service a packet that arrived while HomeKit or the web server was busy.
+  serviceRadioRx();
   logPendingTrace();
+  // Button handling
   if (button != nullptr) {
     button->loop();
   }
