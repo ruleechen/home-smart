@@ -225,6 +225,7 @@ namespace {
   // away would deafen it for the rest of the burst and any press right after.
   // So a gap's trace waits until nothing has been received for this long.
   constexpr uint32_t TRACE_QUIET_MS = 300;
+  constexpr uint8_t MAX_RX_ATTEMPTS_PER_SERVICE = 8;
   bool tracePending = false;
   uint32_t traceSinceMs = 0;  // Start of the earliest gap not printed yet.
 
@@ -235,11 +236,7 @@ namespace {
     }
   }
 
-  void serviceRadioRx() {
-    OppleFE6300::RxPacket packet;
-    if (!radio.receive(packet)) {
-      return;
-    }
+  void handleReceived(const OppleFE6300::RxPacket& packet) {
     const uint32_t sinceMs = previousPressMs;
     previousPressMs = millis();
     const auto known = packet.key != nullptr;
@@ -275,6 +272,21 @@ namespace {
     }
     if (known && packet.own) {
       onPressed(F("remote"), packet.key->name);
+    }
+  }
+
+  void serviceRadioRx() {
+    OppleFE6300::RxPacket packet;
+    for (uint8_t attempt = 0; attempt < MAX_RX_ATTEMPTS_PER_SERVICE; attempt++) {
+      const auto result = radio.receive(packet);
+      if (result == OppleFE6300::RxResult::None) {
+        break;
+      }
+      if (result == OppleFE6300::RxResult::Press) {
+        handleReceived(packet);
+      }
+      // Give the receiver time to catch the next copy in the current burst.
+      delay(1);
     }
   }
 

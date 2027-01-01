@@ -218,9 +218,9 @@ OppleFE6300::TxResult OppleFE6300::send(const String& name) {
   return result;
 }
 
-bool OppleFE6300::receive(RxPacket& packet) {
+OppleFE6300::RxResult OppleFE6300::receive(RxPacket& packet) {
   if (!_ready) {
-    return false;
+    return RxResult::None;
   }
   if (!_isPktActive()) {
     const uint32_t nowUs = micros();
@@ -233,7 +233,7 @@ bool OppleFE6300::receive(RxPacket& packet) {
       _record(TraceEvent::Kind::Rearm, millis(), 0, stuck);
       _listen();
     }
-    return false;
+    return RxResult::None;
   }
 
   // Each read of the FIFO register pops two bytes; the first byte is the length
@@ -267,7 +267,7 @@ bool OppleFE6300::receive(RxPacket& packet) {
   _listen();  // The chip stops after one packet; re-arm for the next repeat.
 
   if (!valid) {
-    return false;
+    return RxResult::Invalid;
   }
   _rxStats.packets++;
 
@@ -282,7 +282,7 @@ bool OppleFE6300::receive(RxPacket& packet) {
   if (repeat) {
     _record(TraceEvent::Kind::Packets, nowMs, _lastRx.sequence());
     _rxStats.lastCopies++;
-    return false;
+    return RxResult::Repeat;
   }
 
   packet.remoteFormat = _model != nullptr &&
@@ -309,7 +309,7 @@ bool OppleFE6300::receive(RxPacket& packet) {
   }
   _lastRx = packet;
   Victor::Components::builtinLed.flash(LED_FLASH_MS);
-  return true;
+  return RxResult::Press;
 }
 
 // Records the remote's counter and returns how many values it skipped. The
