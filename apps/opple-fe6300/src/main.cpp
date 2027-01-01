@@ -157,7 +157,6 @@ namespace {
 
   void handleReceived(const OppleFE6300::RxPacket& packet) {
     oppleLog.setReceived(packet);
-    oppleLog.printReceived(packet);
     if (
       packet.key != nullptr &&
       packet.own &&

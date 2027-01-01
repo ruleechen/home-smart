@@ -21,10 +21,14 @@ class OppleFE6300Log {
   void loop();
 
  private:
-  static constexpr uint32_t TRACE_QUIET_MS = 300;
+  static constexpr uint32_t KEEP_QUIET_MS = 300;
+  static constexpr size_t RECEIVED_LOG_SIZE = 8;
 
   OppleFE6300& _radio;
   const OppleFE6300State& _heater;
+  OppleFE6300::RxPacket _received[RECEIVED_LOG_SIZE] = {};
+  size_t _receivedCount = 0;
+  uint16_t _receivedDropped = 0;
   uint32_t _previousPressMs = 0;
   bool _statePending = false;
   bool _tracePending = false;
@@ -34,6 +38,8 @@ class OppleFE6300Log {
   bool _skippedSequenceOther = false;
 
   void _logTrace(uint32_t sinceMs);
+  void _logPendingReceived();
+  void _logReceivedDropped();
   void _logSkippedSequence();
   void _logPendingState();
   void _logPendingTrace();
