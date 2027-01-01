@@ -37,6 +37,13 @@ class OppleFE6300 {
     NoAck,           // Packets were sent, but the heater did not acknowledge any of them.
   };
 
+  enum class RxResult : uint8_t {
+    None,     // No packet is ready.
+    Invalid,  // A CRC error, empty packet or oversized packet was discarded.
+    Repeat,   // Another copy of the last reported press was counted.
+    Press,    // A new press is ready in the output packet.
+  };
+
   // Largest payload that fits the FIFO together with its length byte.
   static constexpr size_t MAX_PAYLOAD = 63;
 
@@ -87,10 +94,10 @@ class OppleFE6300 {
   // The radio goes back to listening afterwards, whatever the result.
   TxResult send(const String& name);
 
-  // Polls for a packet received while listening. Returns true once per key
-  // press, with repeats of the same press dropped. Call it often from loop():
-  // the chip holds one packet and is re-armed only here.
-  bool receive(RxPacket& packet);
+  // Polls for a packet received while listening. Press is returned once per
+  // key press; Repeat reports another copy without returning its key again.
+  // Call it often from loop(): the chip holds one packet and is re-armed here.
+  RxResult receive(RxPacket& packet);
 
   // Receive counters since boot.
   struct RxStats {
