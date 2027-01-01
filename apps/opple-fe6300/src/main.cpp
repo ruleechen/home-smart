@@ -12,14 +12,13 @@
 
 #include "./OppleFE6300/OppleFE6300.h"
 #include "./OppleFE6300/OppleFE6300Command.h"
+#include "./OppleFE6300/OppleFE6300Log.h"
 #include "./OppleFE6300/OppleFE6300State.h"
 #include "./OppleHelper/OppleHelper.h"
 
 using namespace Victor;
 using namespace Victor::Components;
-using OppleHelper::hex;
 using OppleHelper::hex16;
-using OppleHelper::hex32;
 
 extern "C" homekit_characteristic_t powerOnState;
 extern "C" homekit_characteristic_t lightOnState;
@@ -64,6 +63,10 @@ namespace {
   // Presses of other remotes are logged but do not count: they drive other
   // heaters (A3BF5701 belongs to the second bathroom heater).
   OppleFE6300State heater;
+  OppleFE6300Log oppleLog(radio, heater);
+
+  // Maximum number of receive attempts per loop.
+  constexpr uint8_t MAX_RX_ATTEMPTS_PER_SERVICE = 8;
 
   // One HomeKit switch per function. The command is the name of the key in
   // opple-fe6300.json; the switch carries the state of that function.
@@ -114,14 +117,7 @@ namespace {
   // Commit the inferred state only after the heater acknowledges the packet.
   OppleFE6300::TxResult sendAndApply(const String& command) {
     const auto result = radio.send(command);
-    const auto d = radio.diagnostics();
-    const auto hasSentSequence = result != OppleFE6300::TxResult::NotReady &&
-      result != OppleFE6300::TxResult::UnknownCommand && d.hasTxSequence;
-    console.log()
-      .bracket(F("send"))
-      .section(command)
-      .section(F("result"), OppleFE6300::describe(result))
-      .section(F("sequence"), hasSentSequence ? hex16(d.txSequence) : String(F("-")));
+    oppleLog.printSent(command, result);
     if (result == OppleFE6300::TxResult::Ok) {
       heater.apply(command);
     }
@@ -159,119 +155,16 @@ namespace {
     }
   }
 
-  void onPressed(const __FlashStringHelper* source, const String& command) {
-    if (heater.apply(command)) {
-      console.log()
-        .bracket(F("state"))
-        .section(source, heater.describe());
-      syncHomeKit();
-    }
-  }
-
-  void logStatus() {
-    const auto d = radio.diagnostics();
-    console.log()
-      .bracket(F("status"))
-      .section(F("ready"),    String(d.ready))
-      .section(F("pkt"),      String(d.pktPin))
-      .section(F("r7"),       hex16(d.channelRegister))
-      .section(F("r41"),      hex16(d.packetConfig))
-      .section(F("r48"),      hex16(d.status))
-      .section(F("r52"),      hex16(d.fifoControl))
-      .section(F("rssi"),     String(d.rssi))
-      .section(F("rx"),       String(d.rx.packets))
-      .section(F("copies"),   String(d.rx.lastCopies))
-      .section(F("crc"),      String(d.rx.crcErrors))
-      .section(F("empty"),    String(d.rx.empty))
-      .section(F("oversize"), String(d.rx.oversize))
-      .section(F("sequence"), d.hasTxSequence ? hex16(d.txSequence) : String(F("-")))
-      .section(F("state"),    heater.describe());
-  }
-
-  // One line per trace run that ended at or after sinceMs, e.g.
-  // "[trace] 76762+39ms: rx 01D0 x19 rssi: 34" or "[trace] 76810+950ms: rearm x20 stuck 0 rssi: 5".
-  void logTrace(uint32_t sinceMs) {
-    for (size_t i = 0; i < radio.traceCount(); i++) {
-      const auto& e = radio.traceAt(i);
-      if (static_cast<int32_t>(e.lastMs - sinceMs) < 0) {
-        continue;
-      }
-      using Kind = OppleFE6300::TraceEvent::Kind;
-      String what;
-      switch (e.kind) {
-        case Kind::Packets:  what = String(F("rx ")) + hex16(e.sequence); break;
-        case Kind::CrcError: what = F("crc"); break;
-        case Kind::Empty:    what = F("empty"); break;
-        case Kind::Oversize: what = F("oversize"); break;
-        case Kind::Rearm:    what = F("rearm"); break;
-        default:             what = F("unknown"); break;
-      }
-      what += String(F(" x")) + String(e.count);
-      if (e.kind == Kind::Rearm) {
-        what += String(F(" stuck ")) + String(e.stuck);
-      }
-      console.log()
-        .bracket(F("trace"))
-        .section(String(e.firstMs) + '+' + String(e.lastMs - e.firstMs) + F("ms"), what)
-        .section(F("rssi"), String(e.rssiMax));
-    }
-  }
-
-  // When the latest press was reported, for the trace of a gap.
-  uint32_t previousPressMs = 0;
-
-  // The serial port blocks once its 128-byte FIFO is full, and the receiver
-  // is only re-armed from loop(): a trace of dozens of lines printed right
-  // away would deafen it for the rest of the burst and any press right after.
-  // So a gap's trace waits until nothing has been received for this long.
-  constexpr uint32_t TRACE_QUIET_MS = 300;
-  constexpr uint8_t MAX_RX_ATTEMPTS_PER_SERVICE = 8;
-  bool tracePending = false;
-  uint32_t traceSinceMs = 0;  // Start of the earliest gap not printed yet.
-
-  void logPendingTrace() {
-    if (tracePending && millis() - radio.lastPacketMs() >= TRACE_QUIET_MS) {
-      tracePending = false;
-      logTrace(traceSinceMs);
-    }
-  }
-
   void handleReceived(const OppleFE6300::RxPacket& packet) {
-    const uint32_t sinceMs = previousPressMs;
-    previousPressMs = millis();
-    const auto known = packet.key != nullptr;
-    auto line = console.log()
-      .bracket(F("rx"))
-      .section(known ? packet.key->name : String(F("unknown")))
-      .section(F("remote"), packet.remoteFormat ? hex32(packet.address()) : String(F("-")))
-      .section(F("sequence"), packet.remoteFormat ? hex16(packet.sequence()) : String(F("-")))
-      .section(F("prev copies"), String(packet.previousCopies));
-    if (!known) {
-      // The raw bytes only matter for a key code not in opple-fe6300.json yet.
-      line.section(F("payload"), hex(packet.payload, packet.length));
-    }
-    if (packet.skipped > 0) {
-      // Not an error: mostly the remote skipping values on rapid presses. The
-      // sequence and the trace show whether this side missed presses instead.
-      const auto& rx = radio.rxStats();
-      console.log()
-        .bracket(F("rx"))
-        .section(F("sequence skipped"), String(packet.skipped))
-        .section(F("crc"), String(rx.crcErrors))
-        .section(F("empty"), String(rx.empty))
-        .section(F("oversize"), String(rx.oversize))
-        .section(packet.own ? F("own remote") : F("other remote"));
-      // From the previous press on: did its burst stop early, was anything
-      // loud on air meanwhile, did re-arms find the chip stuck in a packet.
-      // Printed by logPendingTrace() once the air is quiet; gaps in a row
-      // share one trace from the earliest.
-      if (!tracePending) {
-        tracePending = true;
-        traceSinceMs = sinceMs;
-      }
-    }
-    if (known && packet.own) {
-      onPressed(F("remote"), packet.key->name);
+    oppleLog.setReceived(packet);
+    oppleLog.printReceived(packet);
+    if (
+      packet.key != nullptr &&
+      packet.own &&
+      heater.apply(packet.key->name)
+    ) {
+      oppleLog.setStateChanged();
+      syncHomeKit();
     }
   }
 
@@ -297,35 +190,24 @@ void setup(void) {
   appMain->setup();
 
   if (radio.begin()) {
-    console.log()
-      .bracket(F("radio"))
-      .section(F("ready"))
-      .section(F("channel"), String(radio.channel()))
-      .section(F("commands"), String(radio.commandCount()))
-      .section(F("listening"));
+    oppleLog.printRadioReady();
     // Commands live in the filesystem image, not in the firmware.
     if (radio.commandCount() == 0) {
-      console.error()
-        .bracket(F("radio"))
-        .section(F("no commands loaded; upload the filesystem image: pio run -e opple-fe6300 -t uploadfs"));
+      oppleLog.printNoCommands();
     }
     // The names in the firmware and in the config file have to match; a
     // command that was renamed on one side only is reported here.
     for (const auto* name : OppleFE6300Command::ALL) {
       if (!radio.hasCommand(name)) {
-        console.error()
-          .bracket(F("radio"))
-          .section(F("unknown command"))
-          .section(name)
-          .section(F("hint"), F("update opple-fe6300.json and upload the filesystem"));
+        oppleLog.printUnknownCommand(name);
       }
     }
   } else {
-    console.error()
-      .bracket(F("radio"))
-      .section(F("register check failed; radio disabled"));
+    oppleLog.printRadioFailed();
   }
-  logStatus();
+
+  // Log the initial status
+  oppleLog.printStatus();
 
   // Web: the buttons are key presses on the heater, so they go through the same
   // send path as the remote's; the heater ignores command names it does not know.
@@ -417,7 +299,7 @@ void loop(void) {
   appMain->loop(isLightSleep);
   // Service a packet that arrived while HomeKit or the web server was busy.
   serviceRadioRx();
-  logPendingTrace();
+  oppleLog.loop();
   // Button handling
   if (button != nullptr) {
     button->loop();
