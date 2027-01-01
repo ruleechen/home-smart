@@ -111,6 +111,25 @@ namespace {
     return nullptr;
   }
 
+  // Commit the inferred state only after the heater acknowledges the packet.
+  OppleFE6300::TxResult sendAndApply(const String& command) {
+    const auto result = radio.send(command);
+    const auto d = radio.diagnostics();
+    const auto hasSentSequence = result != OppleFE6300::TxResult::NotReady &&
+      result != OppleFE6300::TxResult::UnknownCommand && d.hasTxSequence;
+    console.log()
+      .bracket(F("send"))
+      .section(command)
+      .section(F("result"), OppleFE6300::describe(result))
+      .section(F("sequence"), hasSentSequence ? hex16(d.txSequence) : String(F("-")));
+    if (result == OppleFE6300::TxResult::Ok) {
+      heater.apply(command);
+    }
+    // Also pushes the old state back to Home after a failed transmission.
+    syncHomeKit();
+    return result;
+  }
+
   // The keys of the heater are toggles: a press only goes out when the
   // function is not in the wanted state yet.
   void setFunctionState(const char* command, const bool wantOn) {
@@ -122,16 +141,7 @@ namespace {
         .section(F("action"), F("already"));
       return;
     }
-    const String name(command);
-    if (!heater.apply(name)) {
-      return;
-    }
-    const auto result = radio.send(name);
-    console.log()
-      .bracket(F("send"))
-      .section(command)
-      .section(F("result"), OppleFE6300::describe(result));
-    syncHomeKit();
+    sendAndApply(String(command));
   }
 
   // The power switch turns every mode off and leaves the light alone, like
@@ -140,18 +150,12 @@ namespace {
   void setPower(const bool wantOn) {
     // always send power off command on all power toggle
     const String command(OppleFE6300Command::PowerOff);
-    heater.apply(command);
-    const auto result = radio.send(command);
-    console.log()
-      .bracket(F("send"))
-      .section(OppleFE6300Command::PowerOff)
-      .section(F("result"), OppleFE6300::describe(result));
-    // sync homekit state
+    sendAndApply(command);
     if (wantOn) {
-      // The state does not change; tell Home, so it shows the switch as it is.
+      // The characteristic may still hold the old false value in the setter,
+      // so syncHomeKit() cannot notify it. Force the rejected "on" request
+      // back to off in HomeKit.
       homekit_characteristic_notify(&powerOnState, powerOnState.value);
-    } else {
-      syncHomeKit();
     }
   }
 
@@ -336,16 +340,8 @@ void setup(void) {
     console.log()
       .bracket(F("service"))
       .section(F("post"), value);
-    if (heater.apply(value)) {
-      const auto result = radio.send(value);
-      const auto d = radio.diagnostics();
-      const auto hasSentSequence = result != OppleFE6300::TxResult::NotReady &&
-        result != OppleFE6300::TxResult::UnknownCommand && d.hasTxSequence;
-      console.log()
-        .bracket(F("send"))
-        .section(F("result"), OppleFE6300::describe(result))
-        .section(F("sequence"), hasSentSequence ? hex16(d.txSequence) : String(F("-")));
-      syncHomeKit();
+    if (radio.hasCommand(value.c_str())) {
+      sendAndApply(value);
     }
   };
 

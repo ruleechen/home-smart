@@ -34,6 +34,7 @@ class OppleFE6300 {
     PktMismatch,     // PKT GPIO disagrees with the PKT_FLAG status bit: wiring/polarity.
     PktStuck,        // PKT did not clear when TX was enabled.
     Timeout,         // PKT never became active within the TX timeout.
+    NoAck,           // Packets were sent, but the heater did not acknowledge any of them.
   };
 
   // Largest payload that fits the FIFO together with its length byte.
@@ -79,7 +80,8 @@ class OppleFE6300 {
   bool ready() const;
 
   // Sends the named command the way the remote does: the same packet repeated
-  // in a burst. Returns the first failure, or Ok when every packet went out.
+  // in a burst. Returns Ok when the heater acknowledges at least one packet,
+  // or NoAck when the burst completed without an acknowledgement.
   // The press counter is chosen so the heater does not drop it as a repeat of
   // the last press, and so the remote's next press is not dropped either.
   // The radio goes back to listening afterwards, whatever the result.

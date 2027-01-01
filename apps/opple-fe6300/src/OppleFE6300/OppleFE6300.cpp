@@ -43,6 +43,7 @@ namespace {
   constexpr uint16_t FIFO_CLEAR_TX_POINTER = 0x8000;
   constexpr uint16_t FIFO_CLEAR_RX_POINTER = 0x0080;
   constexpr uint16_t FIFO_CLEAR_BOTH       = FIFO_CLEAR_TX_POINTER | FIFO_CLEAR_RX_POINTER;
+  constexpr uint16_t FIFO_READ_POINTER_MASK = 0x003F;
 
   // Register 41 leaves PKT_FIFO_POLARITY clear: PKT goes high when TX completes
   // or a packet has been received.
@@ -195,11 +196,14 @@ OppleFE6300::TxResult OppleFE6300::send(const String& name) {
   _rf->writeRegister(REG_PACKET_CONFIG, REMOTE_PACKET_CONFIG);
   _listenConfigured = false;
 
-  auto result = TxResult::Ok;
+  auto result = TxResult::NoAck;
+  bool acknowledged = false;
   for (uint8_t i = 0; i < _model->burstCount; i++) {
     const uint32_t startedMs = millis();
     result = _sendPacket(packet, sizeof(packet));
-    if (result != TxResult::Ok) {
+    if (result == TxResult::Ok) {
+      acknowledged = true;
+    } else if (result != TxResult::NoAck) {
       break;
     }
     while (millis() - startedMs < _model->burstPeriodMs) {
@@ -207,7 +211,8 @@ OppleFE6300::TxResult OppleFE6300::send(const String& name) {
     }
   }
   _listen();
-  if (result == TxResult::Ok) {
+  if (acknowledged) {
+    result = TxResult::Ok;
     Victor::Components::builtinLed.flash(LED_FLASH_MS);
   }
   return result;
@@ -414,6 +419,8 @@ const __FlashStringHelper* OppleFE6300::describe(TxResult result) {
       return F("PKT did not clear when TX started; check PKT wiring/polarity");
     case TxResult::Timeout:
       return F("TX timeout; check LT8920 connection and PKT pin");
+    case TxResult::NoAck:
+      return F("TX complete without heater ACK");
   }
   return F("unknown");
 }
@@ -501,8 +508,12 @@ OppleFE6300::TxResult OppleFE6300::_sendPacket(const uint8_t* payload, size_t le
     delay(1);  // Service ESP8266 background tasks/watchdog.
   }
 
+  const bool acknowledged =
+    (_rf->readRegister(REG_FIFO_CONTROL) & FIFO_READ_POINTER_MASK) == 0;
   _idle();
-  return TxResult::Ok;
+  return acknowledged
+    ? TxResult::Ok
+    : TxResult::NoAck;
 }
 
 // Passive listening: AUTO_ACK is cleared so this side never answers the
