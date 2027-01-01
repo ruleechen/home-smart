@@ -72,6 +72,11 @@ void OppleFE6300Log::printStatus() {
 }
 
 void OppleFE6300Log::setReceived(const OppleFE6300::RxPacket& packet) {
+  if (_receivedCount < RECEIVED_LOG_SIZE) {
+    _received[_receivedCount++] = packet;
+  } else {
+    _receivedDropped++;
+  }
   const uint32_t sinceMs = _previousPressMs;
   _previousPressMs = millis();
   if (packet.skipped == 0) {
@@ -104,13 +109,35 @@ void OppleFE6300Log::setStateChanged() {
 }
 
 void OppleFE6300Log::loop() {
-  const bool pending = _statePending || _tracePending;
-  const bool quiet = millis() - _radio.lastPacketMs() >= TRACE_QUIET_MS;
-  if (!pending || !quiet) {
+  if (millis() - _radio.lastPacketMs() < KEEP_QUIET_MS) {
     return;
   }
-  _logPendingState();
-  _logPendingTrace();
+  if (_receivedCount > 0) {
+    _logPendingReceived();
+  }
+  if (_receivedDropped > 0) {
+    _logReceivedDropped();
+  }
+  if (_statePending) {
+    _logPendingState();
+  }
+  if (_tracePending) {
+    _logPendingTrace();
+  }
+}
+
+void OppleFE6300Log::_logPendingReceived() {
+  for (size_t i = 0; i < _receivedCount; i++) {
+    printReceived(_received[i]);
+  }
+  _receivedCount = 0;
+}
+
+void OppleFE6300Log::_logReceivedDropped() {
+  console.log()
+    .bracket(F("rx"))
+    .section(F("logs dropped"), String(_receivedDropped));
+  _receivedDropped = 0;
 }
 
 void OppleFE6300Log::_logTrace(uint32_t sinceMs) {
@@ -161,9 +188,6 @@ void OppleFE6300Log::_logSkippedSequence() {
 }
 
 void OppleFE6300Log::_logPendingState() {
-  if (!_statePending) {
-    return;
-  }
   _statePending = false;
   console.log()
     .bracket(F("state"))
@@ -171,9 +195,6 @@ void OppleFE6300Log::_logPendingState() {
 }
 
 void OppleFE6300Log::_logPendingTrace() {
-  if (!_tracePending) {
-    return;
-  }
   _tracePending = false;
   _logSkippedSequence();
   _logTrace(_traceSinceMs);
